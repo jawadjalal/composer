@@ -3,8 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>composer-kit</title>
-<meta name="description" content="Make the composer your agents need: mentions, skills, attachments, model and routing. Shape it live, copy the code. MIT.">
+<title>Composer: the input box for agent apps</title>
+<meta name="description" content="An open-source composer for agent apps: mentions, skills, voice, a model picker with real provider logos, queued follow-ups, questions and connectors. Shape it live, copy the code. One JS file, one CSS file, MIT.">
+<link rel="canonical" href="https://jawadjalal.com/composer">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jawadjalal.com/composer">
+<meta property="og:title" content="Composer: the input box for agent apps">
+<meta property="og:description" content="Mentions, skills, voice, a model picker, queued follow-ups, questions and connectors. Shape it live, copy the code. Open source, MIT.">
+<meta property="og:image" content="https://jawadjalal.com/composer/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Composer: the input box for agent apps">
+<meta name="twitter:description" content="Mentions, skills, voice, a model picker, queued follow-ups, questions and connectors. Open source, MIT.">
+<meta name="twitter:image" content="https://jawadjalal.com/composer/og.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap">
 <link rel="stylesheet" href="kit/composer-kit.css?v=37">
 <style>
@@ -232,6 +244,11 @@ a{color:inherit;text-decoration:none}
 pre.src{margin:0;padding:16px 18px;background:var(--sink);box-shadow:var(--sink-sh);border-radius:6px;font:12.5px/1.6 var(--mono);color:var(--ink-1);overflow:auto;max-height:560px;tab-size:2;scrollbar-width:thin}
 pre.src .c{color:var(--ink-3)}
 pre.src .s{color:var(--accent-ink)}
+.film{padding:0 48px 72px;max-width:980px}
+.film video{display:block;width:100%;height:auto;border-radius:6px;background:var(--panel)}
+.film p{margin:12px 0 0;font-size:13px;line-height:1.55;color:var(--ink-2);max-width:64ch}
+.film a{color:var(--ink);box-shadow:inset 0 -1px 0 var(--rule)}
+@media (max-width:960px){.film{padding:0 16px 56px}}
 .files{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:var(--ink-3)}
 .files a{color:var(--ink-2);box-shadow:inset 0 -1px 0 var(--rule)}
 .files a:hover{color:var(--ink)}
@@ -260,7 +277,7 @@ pre.src .s{color:var(--accent-ink)}
   <main class="out">
     <div class="head">
       <div class="brand"><svg viewBox="0 0 14 14"><path d="M1 1h12v9H6l-3 3v-3H1z"/></svg>composer-kit</div>
-      <div class="links"><a class="tlink" href="demo.html">Demo</a><button class="tlink" id="share" type="button">Copy link</button></div>
+      <div class="links"><a class="tlink" href="demo.html">Demo</a><a class="tlink" href="https://github.com/jawadjalal/composer">GitHub</a><button class="tlink" id="share" type="button">Copy link</button></div>
     </div>
     <div class="intro">
       <h1>The input box for your agent app</h1>
@@ -286,6 +303,10 @@ pre.src .s{color:var(--accent-ink)}
       <div class="file" id="fname"></div>
       <div class="srcw"><pre class="src" id="src" tabindex="0"></pre></div>
       <div class="files">Kit files: <a href="kit/composer-kit.js" download>composer-kit.js</a><a href="kit/composer-kit.css" download>composer-kit.css</a><a href="kit/composer-kit.d.ts" download>composer-kit.d.ts</a><a href="kit/README.md" download>README.md</a></div>
+    </section>
+    <section class="film" aria-label="The film">
+      <video src="media/composer-demo.mp4" autoplay muted loop playsinline preload="metadata"></video>
+      <p>The composer in 20 seconds, light then dark: a skill, a file, a pasted log and screenshot, a branch, send; then the + menu, a mention and another model. The source is on <a href="https://github.com/jawadjalal/composer">GitHub</a>, MIT.</p>
     </section>
   </main>
 </div>

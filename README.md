@@ -2,6 +2,8 @@
 
 The input box for agent apps. Mentions, skills, attachments, voice, a model picker with real provider logos, follow-ups that queue while the agent works, questions the agent can ask, connectors, and a designed state for every edge case.
 
+Live demo: https://jawadjalal.com/composer
+
 One JS file, one CSS file, no dependencies. MIT.
 
 ![The composer: a skill, a file mention, a pasted log and screenshot, a branch switch and send, then the same in dark](media/composer-demo.gif)
