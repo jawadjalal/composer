@@ -190,8 +190,9 @@ export function useComposer(o: ComposerOptions = {}) {
     else if (status === 'error') say(`${agent} hit an error.`);
     else if (status === 'ready' && busyOf(was)) {
       const q = queueRef.current;
-      if (!q.length) { say(`${agent} finished.`); return; }
-      const [head, ...rest] = q, { id: _id, ...msg } = head;
+      const [head, ...rest] = q;
+      if (!head) { say(`${agent} finished.`); return; }
+      const { id: _id, ...msg } = head;
       setQueue(rest);
       void latest.current.onSubmit?.({ ...msg, queued: true });
     }

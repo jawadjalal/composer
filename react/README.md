@@ -125,7 +125,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `triggers` | `TriggerConfig[]` | `[]` | `@` mentions, `/` skills, any character. |
 | `models` | `ModelOption[]` | `[]` | |
 | `model` / `defaultModel` / `onModelChange` | `string` / `string` / `(id) => void` | first model | Controlled or uncontrolled. |
-| `captain` / `defaultCaptain` / `onCaptainChange` | `CaptainSettings` | off, 12 agents | Controlled or uncontrolled. |
+| `captain` / `defaultCaptain` / `onCaptainChange` | `CaptainSettings` | on, 12 agents, ask on risk, $2 | Controlled or uncontrolled. |
 | `accept` | `string` | | As in `<input accept>`. |
 | `maxFileSize` | `number` | 25 MB | Larger files stay, marked as errors. |
 | `maxAttachments` | `number` | | |
@@ -198,7 +198,7 @@ Every value is a `--captain-*` CSS variable from [TOKENS.md](../TOKENS.md): colo
 }
 ```
 
-With Tailwind v4, the token file has an `@theme inline` block that maps the tokens to utilities (`bg-captain-surface`, `text-captain-ink-2`), and a shadcn bridge that maps `--background`, `--primary` and the rest onto them. Without Tailwind, plain CSS variables are all there is.
+With Tailwind v4, add the `@theme inline` block from [TOKENS.md](../TOKENS.md#using-the-tokens) and the tokens become utilities such as `bg-captain-surface` and `text-captain-ink-2`. To follow an existing shadcn theme, point the tokens at its variables (`--captain-surface: var(--background)` and so on; TOKENS.md has the full set). Without Tailwind, the CSS variables are all you need.
 
 Every ink passes WCAG AA on every surface it sits on, in both themes; TOKENS.md has the measured ratios.
 

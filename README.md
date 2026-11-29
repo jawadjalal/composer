@@ -26,7 +26,17 @@ npx serve .
 
 ![A swarm of 24 agents in the Mission preset: five lanes, agents working, done and retrying](media/composer-film-swarm.jpg)
 
-## Install
+## React, in one command
+
+For React and Next.js apps there is a typed component with a headless core, composable parts and a Vercel AI SDK adapter:
+
+```sh
+npx shadcn@latest add https://jawadjalal.com/composer/r/composer.json
+```
+
+Docs: [react/README.md](react/README.md). A working create-t3-app chat: [examples/t3](examples/t3). The shared `--captain-*` tokens: [TOKENS.md](TOKENS.md).
+
+## Install the vanilla kit
 
 From GitHub (it is not on npm):
 
