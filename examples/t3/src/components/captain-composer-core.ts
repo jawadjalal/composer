@@ -337,8 +337,9 @@ export function useComposer(o: ComposerOptions = {}) {
   const getSendProps = useCallback(() => ({
     type: 'button' as const,
     'aria-label': sendMode === 'stop' ? 'Stop' : 'Send',
-    disabled: sendMode === 'stop' ? false : !canSend,
-    onClick: () => (sendMode === 'stop' ? stop() : submit()),
+    // empty, it stays in place and focusable, only quiet
+    'aria-disabled': sendMode === 'send' && !canSend ? true : undefined,
+    onClick: () => { if (sendMode === 'stop') stop(); else if (canSend) submit(); },
   }), [sendMode, canSend, stop, submit]);
 
   const isFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');

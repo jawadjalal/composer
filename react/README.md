@@ -153,7 +153,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `Composer.Menu` | | The `@` and `/` list (`role="listbox"`), tied to the field with `aria-activedescendant`. |
 | `Composer.Toolbar` | any `div` attribute | `role="toolbar"`. |
 | `Composer.Spacer` | | Pushes what follows to the end. |
-| `Composer.Send` | any `button` attribute | Send, and Stop while a turn runs. |
+| `Composer.Send` | any `button` attribute | One 32px box: quiet and `aria-disabled` with nothing to send, the ink block with text, and Stop (the same block, a square) while a turn runs. Enter sends with no animation. |
 | `Composer.AttachButton` | any `button` attribute | Opens the file picker. Files can also be pasted or dropped. |
 | `Composer.Attachments` | `className` | The files, with progress, errors and remove buttons. |
 | `Composer.ModelPicker` | `className` | The model's name and mark; opens a listbox of models. |
