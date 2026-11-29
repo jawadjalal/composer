@@ -64,6 +64,9 @@ for (const [name, url] of [['light', '/'], ['dark', '/?dark=1'], ['rtl', '/?rtl=
     await field(page).fill('@');
     await field(page).press('ArrowDown');
     await axe(page, `${name} mention menu`);
+    await field(page).press('Enter');
+    await expect(page.locator('.cap-hl mark')).toHaveCount(1);
+    await axe(page, `${name} mention picked`);
     await field(page).fill('');
     await page.getByRole('button', { name: /^Model:/ }).click();
     await axe(page, `${name} model list`);
@@ -109,6 +112,27 @@ for (const w of [360, 768, 1440]) {
     await page.screenshot({ path: `stills/w${w}.png` });
   });
 }
+
+test('typing stays inside a frame, with mentions drawn', async ({ page }) => {
+  await page.goto('/');
+  await field(page).fill('');
+  await field(page).type('ask @age');
+  await field(page).press('Enter');
+  await page.evaluate(() => {
+    const w = window as unknown as { __lat: number[] };
+    w.__lat = [];
+    document.querySelector('textarea')!.addEventListener('input', (e) => {
+      const t = e.timeStamp;
+      requestAnimationFrame(() => requestAnimationFrame(() => w.__lat.push(performance.now() - t)));
+    });
+  });
+  await field(page).pressSequentially('to wire passkeys into sign-in and keep the password as a fallback for older phones '.repeat(3));
+  const lat = await page.evaluate(() => (window as unknown as { __lat: number[] }).__lat.slice().sort((a, b) => a - b));
+  const p = (q: number) => Math.round(lat[Math.floor(q * (lat.length - 1))] ?? 0);
+  console.log(`PERF typing: ${lat.length} keystrokes, input to second frame p50 ${p(0.5)} ms, p95 ${p(0.95)} ms`);
+  // two frames at 60 fps is 33 ms; leave room for a shared CI runner
+  expect(p(0.95)).toBeLessThan(50);
+});
 
 test('reduced motion: no running animations on the menu', async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });

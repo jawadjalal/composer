@@ -4,7 +4,27 @@
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* the composer reads --captain-* tokens (TOKENS.md); point its font at the one next/font loaded */
+/* the Captain components read the --captain-* tokens (TOKENS.md); point their font at the one next/font loaded */
 :root {
   --captain-font: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
 }
+
+/* the page: the transcript fills it, the composer docks under it */
+.captain-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: var(--captain-ground);
+  color: var(--captain-ink);
+  font-family: var(--captain-font);
+}
+.captain-top { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; font-size: 14px; }
+.captain-top h1 { font-size: 14px; font-weight: 500; }
+.captain-mode { margin-inline-start: auto; color: var(--captain-ink-2); font-size: 12px; }
+.captain-thread { min-height: 0; }
+.captain-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+.captain-empty p { max-width: 34ch; color: var(--captain-ink-2); font-size: 15px; }
+.captain-empty button { padding: 8px 12px; border-radius: 6px; color: var(--captain-ink); font-size: 14px; box-shadow: inset 0 0 0 1px var(--captain-rim); }
+.captain-empty button:hover, .captain-empty button:focus-visible { background: var(--captain-hover); outline: none; }
+.captain-dock { width: min(760px, 100% - 24px); margin: 0 auto 14px; }
+.captain-error { color: var(--captain-danger); }

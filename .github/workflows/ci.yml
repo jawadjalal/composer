@@ -112,7 +112,8 @@ jobs:
             echo "### create-t3-app example"
             echo "- Clean clone to a streamed reply: ${CLONE_TO_CHAT:-n/a} s (cold npm ci, registry install, next build, next start, one streamed reply; target under 300 s)"
             node -e 'try{const e=require("./e2e-results.json").stats;console.log(`- Browser chat: ${e.expected} passed, ${e.unexpected} failed`)}catch{}'
-            node -e 'try{console.log(`- First streamed words in the browser: ${require("./first-token.json").firstTokenMs} ms`)}catch{}'
+            node -e 'try{const w=(s)=>{for(const x of s.specs??[])for(const t of x.tests)for(const r of t.results)for(const o of r.stdout??[])if(o.text?.startsWith("AXE "))console.log("- axe, "+o.text.slice(4).trim());for(const c of s.suites??[])w(c)};for(const s of require("./e2e-results.json").suites)w(s)}catch{}'
+            node -e 'try{console.log(`- Enter to the plan block in the browser (replayed Morph timings): ${require("./first-token.json").firstBlockMs} ms`)}catch{}'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

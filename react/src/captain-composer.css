@@ -43,6 +43,7 @@
 }
 .cap-well:focus-within { box-shadow: var(--captain-sink-shadow), inset 0 0 0 1px var(--captain-rim-strong); }
 .cap-input {
+  position: relative;
   display: block;
   width: 100%;
   min-height: 46px;
@@ -57,6 +58,28 @@
   caret-color: var(--captain-accent);
   scrollbar-width: thin;
 }
+/* picked mentions, drawn as tokens on a mirror layer under the text (.cap-input sits above it): the caret and selection stay native */
+.cap-hl {
+  position: absolute;
+  inset: 0;
+  /* padding, font, spacing, alignment and overflow come from the field at runtime; these match a textarea's own resets */
+  word-spacing: normal;
+  text-transform: none;
+  text-indent: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-width: thin;
+  color: transparent;
+  pointer-events: none;
+}
+.cap-hl mark {
+  color: transparent;
+  background: var(--captain-accent-tint);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px var(--captain-accent-tint);
+  animation: cap-token-in var(--captain-duration) var(--captain-ease-spring);
+}
+@keyframes cap-token-in { from { background: transparent; box-shadow: 0 0 0 4px transparent; } }
 .cap-input::placeholder { color: var(--captain-ink-3); opacity: 1; }
 .cap-input:disabled { cursor: not-allowed; }
 
@@ -107,6 +130,13 @@
 .cap-send:not(:disabled):hover { opacity: .88; }
 .cap-send:not(:disabled):active { transform: scale(.92); }
 .cap-send:focus-visible { opacity: .8; }
+/* send lifts the arrow out and a new one rises in its place */
+.cap-send-i { display: grid; place-items: center; }
+.cap-send-i.is-sent { animation: cap-rise var(--captain-duration-slow) var(--captain-ease-spring); }
+@keyframes cap-rise { 0% { transform: translateY(9px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+/* a file dragged over the composer lights the well */
+.cap-composer[data-dragging] .cap-well { box-shadow: var(--captain-sink-shadow), inset 0 0 0 1.5px var(--captain-accent); background: var(--captain-accent-tint); }
+.cap-thinking { display: inline-flex; align-items: center; gap: 6px; color: var(--captain-ink-2); }
 
 /* the footer band: context such as the repo and branch */
 .cap-footer {
@@ -198,7 +228,7 @@
 
 /* attachments: one row above the field */
 .cap-atts { display: flex; gap: var(--captain-space-3); overflow-x: auto; margin: 0; padding: 10px var(--captain-space-3) 2px; list-style: none; scrollbar-width: none; }
-.cap-att { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; max-width: 260px; flex: none; padding-inline-end: 22px; }
+.cap-att { animation: cap-pop-in var(--captain-duration) var(--captain-ease-spring); position: relative; display: flex; align-items: center; gap: 8px; height: 44px; max-width: 260px; flex: none; padding-inline-end: 22px; }
 .cap-att-img { width: 44px; height: 44px; object-fit: cover; border-radius: var(--captain-radius-chip); box-shadow: 0 0 0 1px var(--captain-rim-soft); }
 .cap-att-ic { color: var(--captain-ink-2); }
 .cap-att-t { display: flex; flex-direction: column; min-width: 0; }
@@ -225,9 +255,6 @@
   .cap-att-x, .cap-q-b { width: 44px; height: 44px; }
 }
 /* narrow: the descriptions go first, then labels give way to marks */
-@container (max-width: 420px) {
-  .cap-ctl-d { display: none; }
-}
 @media (max-width: 420px) {
   .cap-ctl-d, .cap-status { display: none; }
   .cap-dialog { min-width: min(320px, calc(100vw - 32px)); }

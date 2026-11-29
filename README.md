@@ -10,7 +10,7 @@ One JS file, one CSS file, no dependencies. MIT.
 
 ![The playground around the composer: the panel, the Captain posting its plan, the same kit at phone width](media/composer-film-playground.jpg)
 
-The film, 16:9 and 40 seconds: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). It starts on the composer alone, a task is typed and sent, the playground opens out around it while the Captain thinks, a preset restyles the page mid-run, a swarm of 24 fans out, one merge question, then the React export.
+The film, 16:9 and 38 seconds: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). The React composer in the T3 family app ([examples/t3](examples/t3)): a task typed with an @security mention and sent, the Captain's plan approved, a swarm of 24 fanning out, the tests back. The model output is a real Morph run replayed at its real speed; [film/](film) has the rig.
 
 ## Try it
 
