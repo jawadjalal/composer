@@ -159,13 +159,14 @@ async function story() {
   await until(() => sw.querySelectorAll('.ct-cells').length >= 4);
   await beat();
   shot(union(sw), { fill: 0.9 });
+  // off this shot, a second thought goes into the composer while the agents work
+  await type('Also add recovery codes, and keep the magic link sign-in.', 34);
   await beat();
 
-  // back on the composer while the agents work: a second thought goes in, and Stop
+  // back on the composer, still working: the second thought, and Stop
   setWidth(360);
   await sleep(0);
-  onComposer(1);
-  await type('Also add recovery codes, and keep the magic link sign-in.', 34);
+  onComposer();
   const stop = await until(() => q('.cap-send[data-mode="stop"]'));
   park(stop, -260, 130);
   await show(true);
