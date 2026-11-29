@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import { CaptainComposer } from "~/components/captain-composer";
 import { fromChat } from "~/components/captain-composer-ai-sdk";
+import { DEFAULT_CAPTAIN } from "~/components/captain-composer-core";
 import { deepseek } from "~/components/captain-composer-brands";
 import type { MentionItem, ModelOption } from "~/components/captain-composer-types";
 import { CaptainMark, CaptainTranscript } from "~/components/captain-transcript";
@@ -72,6 +73,7 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
             { char: "/", items: skills, startOnly: true },
           ]}
           agentLabel="Captain"
+          defaultCaptain={{ ...DEFAULT_CAPTAIN, size: 24 }}
           thinking={<><Thinking size={18} label="Thinking" />Thinking</>}
           footer={chat.error ? <span className="captain-error">The reply failed: {chat.error.message}</span> : "examples/t3 · main"}
         />
