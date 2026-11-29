@@ -1,0 +1,12 @@
+import { defineConfig } from 'tsup';
+
+export default defineConfig({
+  entry: ['src/index.ts'],
+  format: ['esm'],
+  dts: true,
+  minify: true,
+  treeshake: true,
+  clean: true,
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  banner: { js: "'use client';" },
+});

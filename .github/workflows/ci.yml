@@ -1,0 +1,47 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  react:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: react } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: react/package-lock.json }
+      - run: npm ci
+      - name: Styles are generated from the token spec
+        run: npm run styles:check
+      - run: npm run typecheck
+      - name: Unit tests (vitest, axe)
+        run: npx vitest run --reporter=default --reporter=json --outputFile=vitest-results.json
+      - run: npm run build
+      - name: Bundle size budget
+        run: npx size-limit --json | tee size.json && npx size-limit
+      - name: End-to-end tests (Playwright, axe with contrast)
+        run: npx playwright install --with-deps chromium && npx playwright test
+      - name: Summary
+        if: always()
+        run: |
+          node -e '
+          const fs=require("fs"); const out=[];
+          try { const v=JSON.parse(fs.readFileSync("vitest-results.json","utf8")); out.push(`Unit: ${v.numPassedTests}/${v.numTotalTests} passed`); } catch {}
+          try { const e=JSON.parse(fs.readFileSync("e2e-results.json","utf8")); const s=e.stats; out.push(`E2E: ${s.expected} passed, ${s.unexpected} failed, ${s.flaky} flaky`); } catch {}
+          try { for (const s of JSON.parse(fs.readFileSync("size.json","utf8"))) out.push(`Size ${s.name}: ${(s.size/1024).toFixed(2)} kB gzip`); } catch {}
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.map(l=>"- "+l).join("\n")+"\n"); console.log(out.join("\n"));'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: composer-proof, path: "react/stills\nreact/*-results.json\nreact/size.json\nreact/test-results" }
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the shadcn registry and check it is committed
+        run: |
+          npx --yes shadcn@2.7.0 build
+          git diff --exit-code public/r || (echo "public/r is stale: run npx shadcn@2.7.0 build" && exit 1)

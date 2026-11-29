@@ -1,2 +1,10 @@
 .DS_Store
 node_modules/
+node_modules
+react/dist
+react/stills
+react/test-results
+react/playwright-report
+react/e2e-results.json
+examples/*/node_modules
+examples/*/.next

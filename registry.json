@@ -1,0 +1,32 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "captain",
+  "homepage": "https://jawadjalal.com/composer",
+  "items": [
+    {
+      "name": "composer",
+      "type": "registry:block",
+      "title": "Captain composer",
+      "description": "The input box for agent apps: mentions, slash commands, files, a model picker with real provider marks, a Captain that runs a swarm, a queue, a meter, and an adapter for the Vercel AI SDK. Typed headless core plus composable parts; styled with --captain-* tokens.",
+      "dependencies": [],
+      "files": [
+        { "path": "react/src/captain-composer.tsx", "type": "registry:component" },
+        { "path": "react/src/captain-composer-core.ts", "type": "registry:component" },
+        { "path": "react/src/captain-composer-types.ts", "type": "registry:component" },
+        { "path": "react/src/captain-composer-brands.ts", "type": "registry:component" },
+        { "path": "react/src/captain-composer-marks.ts", "type": "registry:component" },
+        { "path": "react/src/captain-composer-styles.ts", "type": "registry:component" },
+        { "path": "react/src/captain-composer-ai-sdk.ts", "type": "registry:component" }
+      ]
+    },
+    {
+      "name": "captain-tokens",
+      "type": "registry:style",
+      "title": "Captain tokens",
+      "description": "The shared --captain-* CSS variables (TOKENS.md). The composer already includes them; install this to theme the sidebar and transcript from one file.",
+      "files": [
+        { "path": "tokens/captain-tokens.css", "type": "registry:file", "target": "styles/captain-tokens.css" }
+      ]
+    }
+  ]
+}
