@@ -43,7 +43,7 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap">
 <style>
 :root{
-  --ground:#F6F7F9; --surface:#FFFFFF; --ink:#111214; --ink-2:#4F535B; --ink-3:#6B7079;
+  --ground:#F6F7F9; --surface:#FFFFFF; --ink:#111214; --ink-2:#4F535B; --ink-3:#696E77;
   --rule:rgba(17,18,20,.08); --hover:rgba(17,18,20,.05); --sink:rgba(17,18,20,.04);
   --sink-sh:inset 0 1px 2px rgba(17,18,20,.07),inset 0 0 0 1px rgba(17,18,20,.06);
   --accent-ink:#1F45D6;
@@ -52,7 +52,7 @@ const html = `<!doctype html>
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --ground:#0E0F11; --surface:#18191D; --ink:#ECEDEF; --ink-2:#B0B4BC; --ink-3:#8F939C;
+  --ground:#0E0F11; --surface:#18191D; --ink:#ECEDEF; --ink-2:#B0B4BC; --ink-3:#989CA5;
   --rule:rgba(255,255,255,.07); --hover:rgba(255,255,255,.055); --sink:rgba(0,0,0,.28);
   --sink-sh:inset 0 1px 2px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.05);
   --accent-ink:#8FA8FF; color-scheme:dark;
