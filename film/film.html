@@ -23,9 +23,8 @@
 // The director (v2 rules, FILM-BAR.md): every shot is a locked camera on one subject that fills most of the frame, and
 // every cut lands on a 2 s beat. It runs under the recorder's frame clock (film/rec.mjs). The app in the iframe is the
 // real T3 example; /api/chat is replayed from film/sse.json at the speed it streamed.
-// ?take=payoff records only the opener: the swarm mid-run, tight on the agents.
+// It opens on the composer at rest, alone in the frame, and ends on the install command.
 const W = 1920, H = 1080, BEAT = 2000;
-const TAKE = new URLSearchParams(location.search).get('take') || 'story';
 const stage = document.getElementById('stage'), frame = document.getElementById('app');
 const cur = document.getElementById('cur'), card = document.getElementById('card');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -107,43 +106,23 @@ const all = (sel) => [...d.querySelectorAll(sel)];
 const byText = (sel, re) => () => all(sel).find((e) => re.test(e.textContent || ''));
 async function until(fn, max = 40000) { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > max) throw new Error('timeout'); await sleep(33); } return fn(); }
 const composer = () => q('.cap-composer');
-const replyDone = () => !q('.cap-send[data-mode="stop"]') && all('.ct-blk.ct-text').some((e) => /94 tests/.test(e.textContent || ''));
-
-/* ---------- the opener: the swarm mid-run, tight on the agents ---------- */
-async function payoff() {
-  window.__rec = false;
-  setValue(field(), 'Add passkeys to sign-in.\nKeep passwords as a fallback.\nHave @security review the session handling.');
-  await sleep(200);
-  key('Enter');
-  const approve = await until(byText('button', /Approve and start/));
-  await sleep(400);
-  approve.click();
-  const sw = await until(() => q('.ct-blk.ct-swarm'));
-  await until(() => sw.querySelectorAll('.ct-cells').length >= 6);
-  await sleep(250);
-  // the agent tiles, with the lane names bleeding off the left
-  shot(union(...sw.querySelectorAll('.ct-cells')), { maxW: 1500, fill: 0.92, max: 3.4 });
-  cam.fx -= 40; place();
-  window.__rec = true;
-  await sleep(2 * BEAT);
-  window.__done = true;
-}
 
 /* ---------- the story ---------- */
 async function story() {
   T0 = performance.now();
+  const rest = () => shot(union(composer()), { maxW: 1840, fill: 0.9 });
   // framed for the composer at its final three lines, so it grows into the shot instead of out of it
   const C1 = () => { const r = union(composer()); shot({ ...r, y: Math.min(r.y, r.b - 196) }, { maxW: 1960, fill: 0.9 }); };
-  // the app's viewport: 600px keeps every block tall in a tight crop; the Captain panel needs more room beside the button
-  const vw = (px) => { frame.style.width = stage.style.width = px + 'px'; };
-  // 0 s: tight on the composer, the first words already landing
+  // 0 s: the composer at rest, alone, filling the frame
+  rest();
+  await beat();
+  // the task goes in
   C1();
   await type('Add passkeys to sign-in.\n', 26);
   await type('Keep passwords as a fallback.\n', 26);
   await type('Have ', 26);
   await type('@sec', 12);
   await until(() => q('.cap-menu'));
-  // the menu: composer and menu together
   await beat();
   shot(union(composer(), q('.cap-menu')), { fill: 0.86 });
   await sleep(800);
@@ -152,35 +131,17 @@ async function story() {
   await beat();
   C1();
   await type('review the session handling.', 26);
-  await sleep(250);
-
-  // the Captain: open it on this shot, then cut to the panel
-  const capBtn = q('button[aria-haspopup="dialog"]');
-  park(capBtn, 380, 120);
-  await show(true);
-  await click(capBtn, 600);
-  await beat();
-  vw(860);
-  shot(union(composer(), q('[role="dialog"]')), { fill: 0.9 });
-  park(q('[role="dialog"]'), 420, 60);
-  await sleep(500);
-  await moveTo(centerOf(byText('[role="dialog"] [role="radio"]', /^24$/)() || capBtn), 700);
-  await beat();
-  // close and cut in the same step
-  capBtn.click();
-  vw(600);
-  C1();
+  await sleep(300);
   const send = q('.cap-send');
   park(send, -300, 120);
-  await sleep(200);
+  await show(true);
   await click(send, 600);
   hide();
 
-  // the plan
+  // the plan, approved
   await until(() => q('.ct-blk.ct-plan'));
   await beat();
-  const plan = q('.ct-blk.ct-plan');
-  shot(union(plan), { fill: 0.9 });
+  shot(union(q('.ct-blk.ct-plan')), { fill: 0.9 });
   const approve = await until(byText('button', /Approve and start/));
   park(approve, 520, 140);
   await sleep(500);
@@ -188,18 +149,22 @@ async function story() {
   await click(approve, 700);
   hide();
 
-  // the swarm
+  // the swarm runs
   const sw = await until(() => q('.ct-blk.ct-swarm'));
+  await until(() => sw.querySelectorAll('.ct-cells').length >= 4);
   await beat();
   shot(union(sw), { fill: 0.9 });
-  await until(() => q('.ct-blk.ct-tests'), 40000);
   await beat();
-  shot(union(q('.ct-blk.ct-swarm'), q('.ct-blk.ct-tests')), { fill: 0.92 });
-  // the reply under the tests
-  await until(replyDone, 40000);
-  await beat();
-  shot(union(q('.ct-blk.ct-tests'), all('.ct-blk.ct-text').at(-1)), { fill: 0.86 });
-  await beat();
+
+  // back on the composer while the agents still work: Add to the task, and Stop
+  rest();
+  const stop = await until(() => q('.cap-send[data-mode="stop"]'));
+  park(stop, -360, 110);
+  await sleep(250);
+  await show(true);
+  await click(stop, 600);
+  await sleep(300);
+  hide();
   await beat();
 
   // the handle, held two beats
@@ -209,7 +174,7 @@ async function story() {
   window.__done = true;
 }
 
-window.__film = () => (TAKE === 'payoff' ? payoff() : story());
+window.__film = () => story();
 
 frame.addEventListener('load', async () => {
   d = frame.contentDocument; w = frame.contentWindow;
