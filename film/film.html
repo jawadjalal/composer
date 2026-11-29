@@ -149,7 +149,8 @@ async function story() {
   shot(union(q('.ct-blk.ct-plan')), { fill: 0.9 });
   const approve = await until(byText('button', /Approve and start/));
   park(approve, 520, 140);
-  await sleep(500);
+  // off this shot, while the plan waits on you, a second thought goes into the composer
+  await type('Also add recovery codes, and keep the magic link sign-in.', 200);
   await show(true);
   await click(approve, 700);
   hide();
@@ -159,18 +160,17 @@ async function story() {
   await until(() => sw.querySelectorAll('.ct-cells').length >= 4);
   await beat();
   shot(union(sw), { fill: 0.9 });
-  // off this shot, a second thought goes into the composer while the agents work
-  await type('Also add recovery codes, and keep the magic link sign-in.', 34);
   await beat();
 
   // back on the composer, still working: the second thought, and Stop
   setWidth(360);
-  await sleep(0);
+  setValue(field(), field().value); // the field measures its height again at the new width
+  await sleep(40);
   onComposer();
   const stop = await until(() => q('.cap-send[data-mode="stop"]'));
   park(stop, -260, 130);
   await show(true);
-  await click(stop, 420);
+  await click(stop, 380);
   await sleep(300);
   hide();
   await beat();
