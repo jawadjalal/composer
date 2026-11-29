@@ -5,8 +5,8 @@ import {
 } from 'react';
 import { DEFAULT_CAPTAIN, useComposer, type ComposerApi } from './captain-composer-core';
 import { STYLES } from './captain-composer-styles';
-import type { Autonomy, CaptainSettings, ComposerOptions, MentionItem, Usage } from './captain-composer-types';
-import { findBrand } from './captain-composer-brands';
+import type { Autonomy, CaptainSettings, ComposerOptions, Mention, MentionItem, Usage } from './captain-composer-types';
+import { BRANDS, findBrand, type Brand } from './captain-composer-brands';
 import { MARKS, TYPE_MARK, type MarkName } from './captain-composer-marks';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -18,6 +18,8 @@ const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /* ---------- context ---------- */
 const Ctx = createContext<ComposerApi | null>(null);
+const NO_BRANDS: readonly Brand[] = [];
+const BrandsCtx = createContext<readonly Brand[]>(NO_BRANDS);
 /** The composer's state and actions, inside `Composer.Root`. */
 export function useComposerContext(): ComposerApi {
   const c = useContext(Ctx);
@@ -53,7 +55,7 @@ export function Mark({ type, name, size = 14, working, label }: { type?: string;
 
 /** The real brand mark for a model or connector name, or nothing. */
 export function BrandMark({ name, size = 14 }: { name?: string; size?: number }) {
-  const b = findBrand(name);
+  const b = findBrand(name, useContext(BrandsCtx));
   if (!b) return null;
   return <svg className={cx('cap-brand', b.dark && 'is-dark')} viewBox={b.viewBox || '0 0 24 24'} width={size} height={size} aria-hidden="true" dangerouslySetInnerHTML={{ __html: b.svg }} />;
 }
@@ -80,27 +82,30 @@ export interface RootProps extends ComposerOptions, Omit<HTMLAttributes<HTMLDivE
   label?: string;
   /** Skip the built-in stylesheet, for when you import captain-composer.css yourself or style from scratch. */
   unstyled?: boolean;
+  /** The brand marks the model picker can show, matched by `ModelOption.brand` or the label. Import only the ones
+   *  you use (`import { claude, openai } from './captain-composer-brands'`); `CaptainComposer` defaults to all 20. */
+  brands?: readonly Brand[];
 }
 
 /** Holds the state and provides it to every part. Renders a form-like group with a live region for announcements. */
-export const Root = forwardRef<HTMLDivElement, RootProps>(function Root(props, ref) {
+export const Root = /* @__PURE__ */ forwardRef<HTMLDivElement, RootProps>(function Root(props, ref) {
   const {
     value, defaultValue, onValueChange, status, onSubmit, onStop, disabled, disabledReason, queue, triggers, models, model, defaultModel,
     onModelChange, captain, defaultCaptain, onCaptainChange, accept, maxFileSize, maxAttachments, upload, agentLabel,
-    children, className, label = 'Message composer', unstyled, onDragOver, onDrop, ...rest
+    children, className, label = 'Message composer', unstyled, brands = NO_BRANDS, onDragEnter, onDragLeave, onDragOver, onDrop, ...rest
   } = props;
   const api = useComposer({ value, defaultValue, onValueChange, status, onSubmit, onStop, disabled, disabledReason, queue, triggers, models, model, defaultModel,
     onModelChange, captain, defaultCaptain, onCaptainChange, accept, maxFileSize, maxAttachments, upload, agentLabel });
   const drop = api.getDropProps();
   return (
-    <Ctx.Provider value={api}>
+    <Ctx.Provider value={api}><BrandsCtx.Provider value={brands}>
       {/* React 19 hoists this into <head> once, however many composers render; SSR-safe */}
       {!unstyled && <style href="captain-composer" precedence="default">{STYLES}</style>}
-      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...rest} onDragOver={chain(onDragOver, drop.onDragOver)} onDrop={chain(onDrop, drop.onDrop)}>
+      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...rest} data-dragging={drop['data-dragging']} onDragEnter={chain(onDragEnter, drop.onDragEnter)} onDragLeave={chain(onDragLeave, drop.onDragLeave)} onDragOver={chain(onDragOver, drop.onDragOver)} onDrop={chain(onDrop, drop.onDrop)}>
         {children}
         <div id={api.ids.live} className="cap-sr" role="status" aria-live="polite" aria-atomic="true">{api.announcement}</div>
       </div>
-    </Ctx.Provider>
+    </BrandsCtx.Provider></Ctx.Provider>
   );
 });
 
@@ -111,7 +116,7 @@ export interface InputProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElem
 }
 
 /** The text field. A textarea, so IME, spellcheck, autofill and screen readers behave natively. */
-export const Input = forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, onKeyDown, onPaste, onBlur, onSelect, ...rest }, ref) {
+export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, onKeyDown, onPaste, onBlur, onSelect, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getInputProps();
   const el = c.inputRef;
@@ -125,16 +130,46 @@ export const Input = forwardRef<HTMLTextAreaElement, InputProps>(function Input(
     if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
   };
   const busyText = c.busy && c.captain?.enabled ? 'The Captain is working. Anything you send goes to it.' : undefined;
+  const hl = useRef<HTMLDivElement>(null);
+  const spans = mentionRanges(c.value, c.mentions);
+  const sync = () => { if (hl.current && el.current) hl.current.scrollTop = el.current.scrollTop; };
+  useIso(sync, [c.value]);
   return (
     <div className="cap-well">
+      {spans.length > 0 && (
+        <div ref={hl} className="cap-hl" aria-hidden="true">
+          {spans.map((r, i) => (r.m ? <mark key={i}>{c.value.slice(r.a, r.b)}</mark> : <span key={i}>{c.value.slice(r.a, r.b)}</span>))}
+          {'\u200b'}
+        </div>
+      )}
       <textarea {...p} ref={setRefs} className={cx('cap-input', className)}
         placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : placeholder}
         aria-label={rest['aria-label'] ?? 'Message'} {...rest}
-        onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)} />
+        onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
+        onScroll={sync} />
       <Menu />
     </div>
   );
 });
+
+/** Where each picked mention sits in the text: whole tokens only, so a half-deleted one stops being marked. */
+function mentionRanges(value: string, mentions: readonly Mention[]) {
+  const hits: { a: number; b: number }[] = [];
+  for (const m of mentions) {
+    const t = m.trigger + m.label;
+    for (let i = value.indexOf(t); i >= 0; i = value.indexOf(t, i + 1)) {
+      const before = i === 0 ? ' ' : value[i - 1] ?? ' ', after = value[i + t.length] ?? ' ';
+      if (/\s/.test(before) && /\s/.test(after)) hits.push({ a: i, b: i + t.length });
+    }
+  }
+  if (!hits.length) return [];
+  hits.sort((x, y) => x.a - y.a);
+  const out: { a: number; b: number; m: boolean }[] = [];
+  let at = 0;
+  for (const h of hits) { if (h.a < at) continue; if (h.a > at) out.push({ a: at, b: h.a, m: false }); out.push({ ...h, m: true }); at = h.b; }
+  if (at < value.length) out.push({ a: at, b: value.length, m: false });
+  return out;
+}
 
 /* ---------- the @ and / menu ---------- */
 function ItemMark({ item }: { item: MentionItem }) {
@@ -164,30 +199,30 @@ export function Menu() {
 }
 
 /* ---------- Toolbar and helpers ---------- */
-export const Toolbar = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function Toolbar({ className, ...rest }, ref) {
+export const Toolbar = /* @__PURE__ */ forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function Toolbar({ className, ...rest }, ref) {
   return <div ref={ref} role="toolbar" aria-label="Message options" aria-orientation="horizontal" className={cx('cap-toolbar', className)} {...rest} />;
 });
 export function Spacer() { return <span className="cap-spacer" aria-hidden="true" />; }
-export const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function Footer({ className, ...rest }, ref) {
+export const Footer = /* @__PURE__ */ forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function Footer({ className, ...rest }, ref) {
   return <div ref={ref} className={cx('cap-footer', className)} {...rest} />;
 });
 
 /* ---------- Send ---------- */
 /** Send; becomes Stop (a square) while a turn runs and the field is empty, and Queue when it isn't. */
-export const Send = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, onClick, ...rest }, ref) {
+export const Send = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getSendProps();
   return (
     <button ref={ref} {...p} className={cx('cap-send', className)} data-mode={c.sendMode} title={p['aria-label']} {...rest}
       onClick={chain(onClick, () => { p.onClick(); c.focus(); })}>
-      <Icon d={c.sendMode === 'stop' ? I.stop : I.up} size={c.sendMode === 'stop' ? 12 : 15} />
+      <span key={c.sent} className={cx('cap-send-i', c.sent > 0 && c.sendMode !== 'stop' && 'is-sent')}><Icon d={c.sendMode === 'stop' ? I.stop : I.up} size={c.sendMode === 'stop' ? 12 : 15} /></span>
     </button>
   );
 });
 
 /* ---------- Attachments ---------- */
 /** The + button: opens the file picker. */
-export const AttachButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function AttachButton({ className, onClick, ...rest }, ref) {
+export const AttachButton = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function AttachButton({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const file = useRef<HTMLInputElement>(null);
   return (
@@ -394,7 +429,16 @@ export function Meter({ usage, className }: { usage?: Usage; className?: string 
 
 /* ---------- Status ---------- */
 /** "Working 0:12" while a turn runs. Visual only; the Root's live region does the announcing. */
-export function Status({ className, label }: { className?: string; label?: string }) {
+export interface StatusProps {
+  className?: string;
+  /** What the timer says. Default "Working". */
+  label?: string;
+  /** Shown while the turn waits for its first token (status `submitted`), such as a loader. */
+  thinking?: ReactNode;
+}
+
+/** How long the turn has run, as plain type. While it waits for the first token, `thinking` shows instead. */
+export function Status({ className, label, thinking }: StatusProps) {
   const c = useComposerContext();
   const [t0, setT0] = useState<number | null>(null), [now, setNow] = useState(0);
   useEffect(() => {
@@ -404,6 +448,7 @@ export function Status({ className, label }: { className?: string; label?: strin
     return () => clearInterval(h);
   }, [c.busy]);
   if (!c.busy || t0 == null) return null;
+  if (thinking && c.status === 'submitted') return <span className={cx('cap-status cap-thinking', className)} aria-hidden="true">{thinking}</span>;
   const sec = Math.floor((now - t0) / 1000);
   return <span className={cx('cap-status', className)} aria-hidden="true">{label ?? 'Working'} <span className="cap-num">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span></span>;
 }
@@ -436,16 +481,18 @@ export interface CaptainComposerProps extends RootProps {
   footer?: ReactNode;
   /** Hide the Captain control. */
   noCaptain?: boolean;
+  /** Shown while a turn waits for its first token, such as a loader from captain-loaders. */
+  thinking?: ReactNode;
 }
 
 /** Every part in the default layout. Use the parts directly when you want a different one. */
-export const CaptainComposer = forwardRef<HTMLDivElement, CaptainComposerProps>(function CaptainComposer(
-  { placeholder = 'Describe the task, @ to mention, / for skills', usage, footer, noCaptain, ...root }, ref,
+export const CaptainComposer = /* @__PURE__ */ forwardRef<HTMLDivElement, CaptainComposerProps>(function CaptainComposer(
+  { placeholder = 'Describe the task, @ to mention, / for skills', usage, footer, noCaptain, thinking, brands = BRANDS, ...root }, ref,
 ) {
   // the Captain control shows DEFAULT_CAPTAIN when nothing is passed, so the state starts there too
   const defaultCaptain = root.defaultCaptain ?? (noCaptain || root.captain ? undefined : DEFAULT_CAPTAIN);
   return (
-    <Root ref={ref} {...root} defaultCaptain={defaultCaptain}>
+    <Root ref={ref} {...root} brands={brands} defaultCaptain={defaultCaptain}>
       <Attachments />
       <Queue />
       <Input placeholder={placeholder} />
@@ -454,7 +501,7 @@ export const CaptainComposer = forwardRef<HTMLDivElement, CaptainComposerProps>(
         <ModelPicker />
         {!noCaptain && <Captain />}
         <Meter usage={usage} />
-        <Status />
+        <Status thinking={thinking} />
         <Spacer />
         <Send />
       </Toolbar>

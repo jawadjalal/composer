@@ -69,6 +69,9 @@ export function useComposer(o: ComposerOptions = {}) {
   const status: ComposerStatus = o.status ?? 'ready';
   // a send whose onSubmit promise has not settled (files still encoding, request in flight) counts as busy
   const [pending, setPending] = useState(false);
+  const [sent, setSent] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
   const busy = busyOf(status) || pending;
   const triggers = o.triggers ?? [];
   const maxFileSize = o.maxFileSize ?? 25e6;
@@ -215,6 +218,7 @@ export function useComposer(o: ComposerOptions = {}) {
       return true;
     }
     stoppedRef.current = false;
+    setSent(n => n + 1);
     deliver(message, value);
     return true;
   }, [canSend, uploading, value, ready, model, captain, busy, agent, setValue, setQueue, say, deliver]);
@@ -261,9 +265,29 @@ export function useComposer(o: ComposerOptions = {}) {
       if (e.key === 'Escape') { e.preventDefault(); dismissed.current = menu.start; setMenu(null); return; }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); return; }
+    // Backspace right after a mention removes the whole mention, as one token
+    if (e.key === 'Backspace' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      const t = e.currentTarget, c = t.selectionStart;
+      if (c === t.selectionEnd && c > 0) {
+        const m = picked.current.find(x => {
+          const tok = x.trigger + x.label, a = c - tok.length;
+          return a >= 0 && value.slice(a, c) === tok && (a === 0 || /\s/.test(value[a - 1] ?? ''));
+        });
+        if (m) {
+          e.preventDefault();
+          const a = c - m.trigger.length - m.label.length;
+          const next = value.slice(0, a) + value.slice(c);
+          if (!next.includes(m.trigger + m.label)) picked.current = picked.current.filter(x => x !== m);
+          setValue(next); setMenu(null);
+          raf(() => { const el = inputRef.current; if (el) el.setSelectionRange(a, a); });
+          say(`Removed ${m.trigger}${m.label}`);
+          return;
+        }
+      }
+    }
     if (e.key === 'Escape' && busy) { e.preventDefault(); stop(); return; }
     if (e.key === 'ArrowUp' && value === '' && lastSent.current) { e.preventDefault(); setValue(lastSent.current); picked.current = lastPicked.current.slice(); }
-  }, [menu, pick, submit, busy, stop, value, setValue]);
+  }, [menu, pick, submit, busy, stop, value, setValue, say]);
 
   const onChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
     setValue(e.target.value); syncMenu(e.target.value, e.target.selectionStart ?? e.target.value.length);
@@ -314,16 +338,24 @@ export function useComposer(o: ComposerOptions = {}) {
     onClick: () => (sendMode === 'stop' ? stop() : submit()),
   }), [sendMode, canSend, stop, submit]);
 
+  const isFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files');
   const getDropProps = useCallback(() => ({
+    'data-dragging': dragging || undefined,
+    onDragEnter: (e: DragEvent) => { if (!latest.current.disabled && isFiles(e)) { dragDepth.current++; setDragging(true); } },
+    onDragLeave: (e: DragEvent) => { if (isFiles(e) && --dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } },
     onDragOver: (e: DragEvent) => { if (!latest.current.disabled && Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); },
-    onDrop: (e: DragEvent) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
-  }), [addFiles]);
+    onDrop: (e: DragEvent) => { dragDepth.current = 0; setDragging(false); if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
+  }), [addFiles, dragging]);
 
   return {
     ids, status, busy, disabled: !!o.disabled, disabledReason: o.disabledReason, value, setValue, models: o.models ?? [], accept: o.accept, model, setModel, captain, setCaptain,
     attachments, addFiles, removeAttachment, queue, removeQueued, editQueued,
     menu, pick, closeMenu: () => setMenu(null), announcement, say,
+    /** The mentions picked from the menu that are in the text now. */
+    mentions: picked.current as readonly Mention[],
     canSend, sendMode, submit, stop, inputRef,
+    /** How many messages this composer has sent; parts key a send animation on it. */
+    sent,
     getInputProps, getMenuProps, getOptionProps, getSendProps, getDropProps,
     focus: () => inputRef.current?.focus(),
   };

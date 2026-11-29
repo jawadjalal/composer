@@ -1,10 +1,10 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { CaptainComposer, Composer, fromChat, type ComposerMessage, type ComposerStatus, type RootProps } from '../src';
+import { CaptainComposer, Composer, brands, fromChat, type ComposerMessage, type ComposerStatus, type RootProps } from '../src';
 
 const MODELS = [
   { id: 'opus', label: 'Opus 5.5', description: 'medium' },
@@ -116,6 +116,23 @@ describe('the @ and / menu', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
   });
+  it('draws a picked mention as a token, and Backspace removes it whole', async () => {
+    const { user, input, container } = setup();
+    await user.type(input, 'ask @age{ArrowDown}{Enter}');
+    expect(input).toHaveValue('ask @agent-2 ');
+    expect(container.querySelector('.cap-hl mark')).toHaveTextContent('@agent-2');
+    await user.keyboard('{Backspace}');
+    expect(container.querySelector('.cap-hl mark')).toHaveTextContent('@agent-2');
+    await user.keyboard('{Backspace}');
+    expect(input).toHaveValue('ask ');
+    expect(container.querySelector('.cap-hl')).toBeNull();
+  });
+  it('stops marking a mention once its text is edited', async () => {
+    const { user, input, container } = setup();
+    await user.type(input, '@age{ArrowDown}{Enter}');
+    await user.type(input, '{ArrowLeft}x');
+    expect(container.querySelector('.cap-hl mark')).toBeNull();
+  });
   it('offers slash commands only at the start', async () => {
     const { user, input } = setup();
     await user.type(input, '/re');
@@ -221,6 +238,13 @@ describe('the model picker', () => {
     const { container } = setup();
     expect(container.querySelector('.cap-brand')).not.toBeNull();
   });
+  it('shows only the marks you pass to the parts', () => {
+    const models = [{ id: 'o', label: 'Opus 5.5' }];
+    const { container, rerender } = render(<Composer.Root models={models}><Composer.ModelPicker /></Composer.Root>);
+    expect(container.querySelector('.cap-brand')).toBeNull();
+    rerender(<Composer.Root models={models} brands={[brands.claude]}><Composer.ModelPicker /></Composer.Root>);
+    expect(container.querySelector('.cap-brand')).not.toBeNull();
+  });
 });
 
 describe('the Captain', () => {
@@ -257,6 +281,23 @@ describe('attachments', () => {
     expect(onSubmit.mock.calls[0]![0].attachments.map((a: { name: string }) => a.name)).toEqual(['notes.md']);
     await user.click(screen.getByRole('button', { name: 'Remove video.mov' }));
     expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
+  });
+});
+
+describe('feel', () => {
+  it('shows your thinking indicator until the first token', () => {
+    const { rerender } = render(<CaptainComposer status="submitted" thinking={<i data-testid="dots" />} />);
+    expect(screen.getByTestId('dots')).toBeInTheDocument();
+    rerender(<CaptainComposer status="streaming" thinking={<i data-testid="dots" />} />);
+    expect(screen.queryByTestId('dots')).toBeNull();
+  });
+  it('lights up while a file is dragged over it', () => {
+    const { container } = render(<CaptainComposer />);
+    const root = container.querySelector('.cap-composer')!;
+    fireEvent.dragEnter(root, { dataTransfer: { types: ['Files'] } });
+    expect(root).toHaveAttribute('data-dragging');
+    fireEvent.dragLeave(root, { dataTransfer: { types: ['Files'] } });
+    expect(root).not.toHaveAttribute('data-dragging');
   });
 });
 

@@ -83,7 +83,13 @@ export async function POST(req: Request) {
 }
 ```
 
-The adapter is typed against the shape of `useChat()`, not the package, so it adds no dependency and keeps working across AI SDK minor versions. [`examples/t3`](../examples/t3) is a full app: create-t3-app, this registry, and a streaming route.
+The adapter is typed against the shape of `useChat()`, not the package, so it adds no dependency and keeps working across AI SDK minor versions.
+
+[`examples/t3`](../examples/t3) is the whole Captain family on create-t3-app: this composer, the [transcript](https://github.com/jawadjalal/transcript) drawing the Captain's plan, swarm and tests as blocks, and the [thinking loader](https://github.com/jawadjalal/loaders) while a turn waits, each installed from its own registry. With `MORPH_API_KEY` it streams DeepSeek V4.1 Flash on Morph (first token about 0.4 s); without, it replays a recorded Morph run with its real timings.
+
+```tsx
+<CaptainComposer {...fromChat(chat)} brands={[deepseek]} thinking={<Thinking size={18} />} />
+```
 
 ## Parts
 
@@ -133,6 +139,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `agentLabel` | `string` | `'Agent'` | Used in announcements: "Agent is responding". |
 | `label` | `string` | `'Message composer'` | The group's accessible name. |
 | `unstyled` | `boolean` | `false` | Skip the built-in stylesheet. |
+| `brands` | `Brand[]` | none | The logos the model picker can show. Import only the ones you use: `import { claude, openai } from '@/components/captain-composer-brands'`. Each is a few hundred bytes. |
 
 `ComposerMessage` is `{ text, mentions, attachments, model?, captain?, queued? }`.
 
@@ -142,7 +149,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 
 | Part | Props | What it is |
 |---|---|---|
-| `Composer.Input` | `maxHeight` (240), `placeholder`, any `textarea` attribute | The field. A real textarea that grows with the text. |
+| `Composer.Input` | `maxHeight` (240), `placeholder`, any `textarea` attribute | The field. A real textarea that grows with the text; picked mentions are drawn as tokens on a layer under it, so the caret and selection stay native. |
 | `Composer.Menu` | | The `@` and `/` list (`role="listbox"`), tied to the field with `aria-activedescendant`. |
 | `Composer.Toolbar` | any `div` attribute | `role="toolbar"`. |
 | `Composer.Spacer` | | Pushes what follows to the end. |
@@ -153,10 +160,10 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `Composer.ModelPicker` | `className` | A button and a listbox of models, with real brand marks. |
 | `Composer.Captain` | `sizes` ([6, 12, 24, 200, 1000]), `budgets` ([1, 2, 5]), `types` | The Captain: one agent or a swarm, size, autonomy, budget, agent types. A non-modal dialog. |
 | `Composer.Meter` | `usage: { tokens?, usd? }` | Tokens and spend. |
-| `Composer.Status` | `label` | What the turn is doing, as plain type. |
+| `Composer.Status` | `label`, `thinking` | How long the turn has run, as plain type. `thinking` (a loader, say) shows until the first token. |
 | `Composer.Queue` | `className` | Waiting messages, which can be edited or removed. |
 
-`CaptainComposer` takes the Root props plus `placeholder`, `usage`, `footer` and `noCaptain`.
+`CaptainComposer` takes the Root props plus `placeholder`, `usage`, `footer`, `noCaptain` and `thinking`. It shows all 20 logos unless you pass `brands`.
 
 ## Headless
 
@@ -182,7 +189,7 @@ function Bare({ onSubmit }) {
 }
 ```
 
-It also returns `value`, `setValue`, `status`, `busy`, `model`, `setModel`, `captain`, `setCaptain`, `attachments`, `addFiles`, `removeAttachment`, `queue`, `removeQueued`, `editQueued`, `menu`, `pick`, `closeMenu`, `canSend`, `sendMode`, `submit`, `stop`, `say` and `focus`. The pure helpers `findTrigger`, `filterItems` and `mentionsIn` are exported for tests and servers.
+It also returns `mentions` (the picked mentions in the text), `sent` (a count, to key a send animation), `value`, `setValue`, `status`, `busy`, `model`, `setModel`, `captain`, `setCaptain`, `attachments`, `addFiles`, `removeAttachment`, `queue`, `removeQueued`, `editQueued`, `menu`, `pick`, `closeMenu`, `canSend`, `sendMode`, `submit`, `stop`, `say` and `focus`. The pure helpers `findTrigger`, `filterItems` and `mentionsIn` are exported for tests and servers.
 
 ## Theming
 
@@ -216,7 +223,8 @@ Every ink passes WCAG AA on every surface it sits on, in both themes; TOKENS.md 
 | Enter | Send, or queue while a turn runs |
 | Shift+Enter | New line |
 | Escape | Close the menu; otherwise stop the turn |
-| ↑ in an empty field | Bring back the last message |
+| ↑ in an empty field | Bring back the last message, with its mentions |
+| Backspace after a mention | Remove the whole mention |
 | ↑ ↓, Enter or Tab | Move through the menu and pick |
 
 ## Recipes

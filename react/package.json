@@ -66,14 +66,26 @@
   },
   "size-limit": [
     {
-      "name": "composer, all parts and styles",
+      "name": "CaptainComposer, every part, styles and all 20 logos",
       "path": "dist/index.js",
       "import": "{ CaptainComposer, fromChat }",
       "ignore": [
         "react",
         "react-dom"
       ],
-      "limit": "24 kB"
+      "limit": "24 kB",
+      "gzip": true
+    },
+    {
+      "name": "the parts and styles, logos you pick",
+      "path": "dist/index.js",
+      "import": "{ Composer, fromChat }",
+      "ignore": [
+        "react",
+        "react-dom"
+      ],
+      "limit": "15 kB",
+      "gzip": true
     },
     {
       "name": "headless core only",
@@ -83,7 +95,8 @@
         "react",
         "react-dom"
       ],
-      "limit": "4 kB"
+      "limit": "4 kB",
+      "gzip": true
     },
     {
       "name": "AI SDK adapter only",
@@ -93,7 +106,8 @@
         "react",
         "react-dom"
       ],
-      "limit": "1 kB"
+      "limit": "1 kB",
+      "gzip": true
     }
   ]
 }

@@ -1,70 +1,79 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { lastAssistantMessageIsCompleteWithToolCalls } from "ai";
+import { useMemo, useState } from "react";
 
 import { CaptainComposer } from "~/components/captain-composer";
 import { fromChat } from "~/components/captain-composer-ai-sdk";
+import { deepseek } from "~/components/captain-composer-brands";
 import type { MentionItem, ModelOption } from "~/components/captain-composer-types";
+import { CaptainMark, CaptainTranscript } from "~/components/captain-transcript";
+import { fromUIMessages, toolOutputFor } from "~/components/captain-transcript-ai-sdk";
+import { Thinking } from "~/components/loaders/thinking";
 
 const models: ModelOption[] = [
-  { id: "morph-dsv41flash-1017", label: "DeepSeek V4 Flash", description: "fast", brand: "deepseek" },
-  { id: "morph-kimik31", label: "Kimi K3.1", description: "deep", brand: "kimi" },
+  { id: "morph-dsv41flash-1017", label: "DeepSeek V4.1 Flash", description: "fast", brand: "deepseek" },
+  { id: "morph-kimik31", label: "Kimi K3.1", description: "deep" },
 ];
 
 const agents: MentionItem[] = [
-  { id: "agent-1", label: "agent-1", kind: "agent", type: "build", description: "builds the feature" },
-  { id: "agent-2", label: "agent-2", kind: "agent", type: "tests", description: "writes the tests" },
-  { id: "agent-3", label: "agent-3", kind: "agent", type: "review", description: "reviews the diff" },
+  { id: "build", label: "build", kind: "agent", type: "build", description: "writes the code" },
+  { id: "design", label: "design", kind: "agent", type: "design", description: "shapes the screens" },
+  { id: "tests", label: "tests", kind: "agent", type: "tests", description: "writes and runs the tests" },
+  { id: "review", label: "review", kind: "agent", type: "review", description: "reviews the diff" },
+  { id: "security", label: "security", kind: "agent", type: "security", description: "checks auth and secrets" },
 ];
 
 const skills: MentionItem[] = [
-  { id: "plan", label: "plan", kind: "skill", description: "write a plan before any code" },
+  { id: "plan", label: "plan", kind: "skill", description: "plan before any code" },
   { id: "review", label: "review", kind: "skill", description: "review the open diff" },
 ];
 
-export function Chat() {
-  const chat = useChat();
+export function Chat({ live, example }: { live: boolean; example: string }) {
+  const chat = useChat({ sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls });
+  const [draft, setDraft] = useState("");
+  const view = useMemo(() => fromUIMessages(chat.messages, { status: chat.status }), [chat.messages, chat.status]);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-4 py-10">
-      <h1 className="text-[17px] font-medium text-[var(--captain-ink)]">Captain</h1>
+    <div className="captain-page">
+      <header className="captain-top">
+        <CaptainMark s={20} />
+        <b>Captain</b>
+        <span className="captain-mode">{live ? "DeepSeek on Morph, live" : "Replaying a recorded Morph run. Set MORPH_API_KEY to go live."}</span>
+      </header>
 
-      <div
-        role="log"
-        aria-label="Conversation"
-        aria-live="polite"
-        className="flex flex-1 flex-col gap-4 text-[14px] leading-relaxed"
-      >
-        {chat.messages.length === 0 && (
-          <p className="text-[var(--captain-ink-3)]">
-            Ask Captain for something. Type @ to mention an agent, / for a skill.
-          </p>
-        )}
-        {chat.messages.map((m) => (
-          <div
-            key={m.id}
-            className={
-              m.role === "user"
-                ? "self-end max-w-[85%] rounded-[var(--captain-radius-inner)] bg-[var(--captain-band)] px-3 py-2 text-[var(--captain-ink)]"
-                : "max-w-[85%] text-[var(--captain-ink)]"
-            }
-          >
-            {m.parts.map((p, i) => (p.type === "text" ? <span key={i}>{p.text}</span> : null))}
-          </div>
-        ))}
-        {chat.error && <p className="text-[var(--captain-danger)]">The reply failed: {chat.error.message}</p>}
-      </div>
+      <main className="captain-thread">
+        <CaptainTranscript
+          messages={view}
+          onAction={(e) => {
+            const out = toolOutputFor(e, chat.messages);
+            if (out) void chat.addToolOutput(out as Parameters<typeof chat.addToolOutput>[0]);
+          }}
+          empty={
+            <div className="captain-empty">
+              <CaptainMark s={44} />
+              <p>Tell the Captain what to build. It plans, you approve, a swarm does the work.</p>
+              <button type="button" onClick={() => setDraft(example)}>{example}</button>
+            </div>
+          }
+        />
+      </main>
 
-      <div className="sticky bottom-4">
+      <div className="captain-dock">
         <CaptainComposer
           {...fromChat(chat)}
+          value={draft}
+          onValueChange={setDraft}
           models={models}
+          brands={[deepseek]}
           triggers={[
             { char: "@", items: agents },
             { char: "/", items: skills, startOnly: true },
           ]}
           agentLabel="Captain"
-          footer="examples/t3 · main"
+          thinking={<><Thinking size={18} label="Thinking" />Thinking</>}
+          footer={chat.error ? <span className="captain-error">The reply failed: {chat.error.message}</span> : "examples/t3 · main"}
         />
       </div>
     </div>
