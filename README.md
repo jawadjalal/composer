@@ -8,7 +8,7 @@ One JS file, one CSS file, no dependencies. MIT.
 
 ![The composer at rest: the field, attach, the model, the Captain switch, send](media/composer.png)
 
-The film, 16:9: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). The React composer in the T3 family app ([examples/t3](examples/t3)): the composer at rest, a task typed with an @security mention and sent, the Captain's plan approved, a swarm fanning out, then Stop, and the install command. The model output is a real Morph run replayed at its real speed; [film/](film) has the rig.
+The film, 16:9: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). The React composer in the T3 family app ([examples/t3](examples/t3)): a task with an @security mention sent as the same send box turns to Stop, the Captain's plan approved, a swarm fanning out, a second thought typed, Stop mid-run, and the install command. The model output is a real Morph run replayed at its real speed; [film/](film) has the rig.
 
 ## Try it
 
