@@ -69,10 +69,7 @@ const BASE = `You are the Captain, an orchestrator that runs coding agents. For 
 4. Then reply in two or three plain sentences: what changed and what to check. No headings, no lists.
 If the person asks a question that needs no work, answer in two sentences without tools. Keep every message short.`;
 
-/** The system prompt, sized to the swarm the person set in the composer's Captain control. */
-export function system(captain?: { enabled?: boolean; size?: number }) {
-  if (!captain) return BASE;
-  if (!captain.enabled) return `${BASE}\nThe person turned the Captain off: plan 2 or 3 steps with 1 agent each.`;
-  const n = Math.min(36, Math.max(1, Math.round(captain.size ?? 12)));
-  return `${BASE}\nThe person set the Captain's swarm to ${n} agents. Spread about that many across the plan's steps, at most 6 per step.`;
+/** The system prompt. The Captain decides the plan and the swarm; switched off, one agent answers with a small plan. */
+export function system(captain?: boolean) {
+  return captain === false ? `${BASE}\nThe person turned the Captain off: plan 2 or 3 steps with 1 agent each.` : BASE;
 }

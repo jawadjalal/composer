@@ -13,7 +13,7 @@ const MODELS = new Set(["morph-dsv41flash-1017", "morph-kimik31"]);
 type Body = {
   messages: UIMessage[];
   model?: string;
-  captain?: { enabled?: boolean; size?: number };
+  captain?: boolean;
 };
 
 function model(id?: string) {
@@ -32,8 +32,7 @@ export async function POST(req: Request) {
   const body = (await req.json()) as Body;
   const result = streamText({
     model: model(body.model),
-    // the composer sends no captain when it is switched off
-    system: system(body.captain ?? { enabled: false }),
+    system: system(body.captain),
     messages: await convertToModelMessages(body.messages),
     tools,
     stopWhen: isStepCount(6),

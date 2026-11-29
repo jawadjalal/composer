@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from 'react';
 import type {
-  Attachment, CaptainSettings, ComposerMessage, ComposerOptions, ComposerStatus, MenuState, Mention, MentionItem,
+  Attachment, ComposerMessage, ComposerOptions, ComposerStatus, MenuState, Mention, MentionItem,
   QueuedMessage, TriggerConfig,
 } from './captain-composer-types';
 
@@ -13,7 +13,6 @@ export function useControllable<T>(value: T | undefined, initial: T, onChange?: 
   return [current, set];
 }
 
-export const DEFAULT_CAPTAIN: CaptainSettings = { enabled: true, size: 12, autonomy: 'risk', budget: 2, types: ['build', 'design', 'tests', 'review', 'docs'] };
 
 const busyOf = (s: ComposerStatus) => s === 'submitted' || s === 'streaming';
 let seq = 0;
@@ -81,7 +80,7 @@ export function useComposer(o: ComposerOptions = {}) {
   const [modelState, setModel] = useControllable(o.model, o.defaultModel ?? o.models?.[0]?.id ?? '', o.onModelChange);
   // models can arrive after mount; then the first one is both shown and sent
   const model = modelState || o.models?.[0]?.id || '';
-  const [captain, setCaptain] = useControllable<CaptainSettings | undefined>(o.captain, o.defaultCaptain, o.onCaptainChange as ((s: CaptainSettings | undefined) => void) | undefined);
+  const [captain, setCaptain] = useControllable<boolean | undefined>(o.captain, o.defaultCaptain, o.onCaptainChange as ((on: boolean | undefined) => void) | undefined);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [queue, setQueueState] = useState<QueuedMessage[]>([]);
   const queueRef = useRef<QueuedMessage[]>([]);
@@ -208,7 +207,7 @@ export function useComposer(o: ComposerOptions = {}) {
     if (!canSend) { if (uploading) say('Waiting for uploads to finish'); return false; }
     if (busy && latest.current.queue === false) { say(`${agent} is still working.`); return false; }
     const text = value.trim();
-    const message: ComposerMessage = { text, mentions: mentionsIn(text, picked.current), attachments: ready, model: model || undefined, captain: captain?.enabled ? captain : undefined };
+    const message: ComposerMessage = { text, mentions: mentionsIn(text, picked.current), attachments: ready, model: model || undefined, captain };
     lastSent.current = value; lastPicked.current = picked.current;
     picked.current = []; dismissed.current = null;
     setValue(''); setAttachments(xs => xs.filter(a => a.status === 'error')); setMenu(null);
@@ -333,10 +332,11 @@ export function useComposer(o: ComposerOptions = {}) {
     onClick: () => { const it = menu?.items[i]; if (it) pick(it); },
   }), [ids, menu, pick]);
 
-  const sendMode: 'send' | 'queue' | 'stop' = busy ? ((hasText || ready.length) && o.queue !== false ? 'queue' : 'stop') : 'send';
+  // one button: Send, and Stop while a turn runs (Enter during a turn adds to the task through the queue)
+  const sendMode: 'send' | 'stop' = busy ? 'stop' : 'send';
   const getSendProps = useCallback(() => ({
     type: 'button' as const,
-    'aria-label': sendMode === 'stop' ? 'Stop' : sendMode === 'queue' ? 'Queue message' : 'Send',
+    'aria-label': sendMode === 'stop' ? 'Stop' : 'Send',
     disabled: sendMode === 'stop' ? false : !canSend,
     onClick: () => (sendMode === 'stop' ? stop() : submit()),
   }), [sendMode, canSend, stop, submit]);

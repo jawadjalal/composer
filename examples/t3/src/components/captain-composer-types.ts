@@ -41,25 +41,9 @@ export interface Attachment {
 export interface ModelOption {
   id: string;
   label: string;
-  /** Shown after the label in the picker, such as `medium` or `fast`. */
-  description?: string;
   /** Matched against the built-in brand marks (`claude`, `openai`, `gemini`...). Defaults to the label. */
   brand?: string;
   group?: string;
-}
-
-export type Autonomy = 'ask' | 'risk' | 'full';
-
-/** The Captain: one lead model that plans the work and fans it out to a swarm. */
-export interface CaptainSettings {
-  /** Off: the message goes to one agent. On: the Captain plans and delegates. */
-  enabled: boolean;
-  size: number;
-  autonomy: Autonomy;
-  /** US dollars the run may spend before it stops and asks. */
-  budget: number;
-  /** Agent types the Captain may use. */
-  types: string[];
 }
 
 /** Everything a send carries. */
@@ -68,19 +52,14 @@ export interface ComposerMessage {
   mentions: Mention[];
   attachments: Attachment[];
   model?: string;
-  captain?: CaptainSettings;
+  /** Whether the Captain leads: it plans the work and fans it out. Absent when there is no Captain control. */
+  captain?: boolean;
   /** True when this message waited in the queue while a turn ran. */
   queued?: boolean;
 }
 
 export interface QueuedMessage extends ComposerMessage {
   id: string;
-}
-
-/** Token and spend so far, for `Composer.Meter`. */
-export interface Usage {
-  tokens?: number;
-  usd?: number;
 }
 
 export interface TriggerConfig {
@@ -111,7 +90,7 @@ export interface ComposerOptions {
   /** Why it is disabled, read out and shown as the placeholder. */
   disabledReason?: string;
 
-  /** Messages sent while a turn runs wait here and go out in order when it ends. Default true. */
+  /** Messages added while a turn runs wait here and go out in order when it ends. Default true. */
   queue?: boolean;
 
   /** `@` mentions, `/` skills, or any other trigger characters. */
@@ -122,9 +101,10 @@ export interface ComposerOptions {
   defaultModel?: string;
   onModelChange?: (id: string) => void;
 
-  captain?: CaptainSettings;
-  defaultCaptain?: CaptainSettings;
-  onCaptainChange?: (settings: CaptainSettings) => void;
+  /** The Captain toggle: on, the Captain plans and delegates (it decides the swarm); off, one agent answers. */
+  captain?: boolean;
+  defaultCaptain?: boolean;
+  onCaptainChange?: (on: boolean) => void;
 
   /** File types for the picker and drop, as in `<input accept>`. */
   accept?: string;

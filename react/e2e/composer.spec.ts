@@ -14,7 +14,7 @@ async function axe(page: Page, label: string) {
 }
 const field = (page: Page) => page.getByRole('textbox', { name: 'Message' });
 
-test('keyboard only: mention, model, Captain, send, stop, queue', async ({ page }) => {
+test('keyboard only: mention, model, Captain, send, stop, add to the task', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');
   await expect(field(page)).toBeFocused();
@@ -30,19 +30,22 @@ test('keyboard only: mention, model, Captain, send, stop, queue', async ({ page 
   await expect(page.getByRole('listbox', { name: 'Model' })).toBeFocused();
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Model: Sonnet 5.5' })).toBeFocused();
-  // the Captain panel
-  await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-  const dlg = page.getByRole('dialog', { name: 'Captain' });
-  await expect(dlg).toBeVisible();
-  await page.screenshot({ path: 'stills/captain-panel.png' });
-  await page.keyboard.press('Escape');
-  await expect(dlg).toBeHidden();
+  // the Captain: one toggle, off and on again
+  await page.keyboard.press('Tab');
+  const cap = page.getByRole('button', { name: 'Captain' });
+  await expect(cap).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(cap).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Space');
+  await expect(cap).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'stills/composer.png' });
   // back to the field and send
   await field(page).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('log')).toContainText('Ship dark mode');
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
-  // a follow-up queues while it streams, then goes out
+  // a follow-up added while it streams waits, then goes out
+  await expect(field(page)).toHaveAttribute('placeholder', 'Add to the task');
   await page.keyboard.type('Also add screenshot tests');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('list', { name: /Queued, 1 waiting/ })).toBeVisible();
@@ -71,23 +74,11 @@ for (const [name, url] of [['light', '/'], ['dark', '/?dark=1'], ['rtl', '/?rtl=
     await page.getByRole('button', { name: /^Model:/ }).click();
     await axe(page, `${name} model list`);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /Captain|One agent/ }).click();
-    await axe(page, `${name} Captain panel`);
-    // every segment label sits on one line, inside its button
-    const wrapped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.cap-seg-b')]
-      .filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map(b => b.textContent));
-    expect(wrapped).toEqual([]);
+    await page.getByRole('button', { name: 'Captain' }).click();
+    await axe(page, `${name} Captain off`);
     await page.screenshot({ path: `stills/${name}.png` });
   });
 }
-
-test('right to left: arrow keys follow reading direction in radio groups', async ({ page }) => {
-  await page.goto('/?rtl=1');
-  await page.getByRole('button', { name: /Captain, swarm of 12/ }).click();
-  await page.getByRole('radio', { name: '12' }).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('radio', { name: '24' })).toBeChecked();
-});
 
 test('controls keep their padding and the send button its ink block', async ({ page }) => {
   await page.goto('/');
