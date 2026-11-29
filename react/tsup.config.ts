@@ -6,7 +6,8 @@ export default defineConfig({
   splitting: true,
   format: ['esm'],
   dts: true,
-  minify: true,
+  // not minified: the app's bundler minifies, and minifying here would strip the @__PURE__ marks that let it drop unused parts
+  minify: false,
   treeshake: true,
   clean: true,
   external: ['react', 'react-dom', 'react/jsx-runtime'],
