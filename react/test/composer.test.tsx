@@ -131,7 +131,11 @@ describe('the @ and / menu', () => {
   it('stops marking a mention once its text is edited', async () => {
     const { user, input, container } = setup();
     await user.type(input, '@age{ArrowDown}{Enter}');
-    await user.type(input, '{ArrowLeft}x');
+    // put the caret inside the token, after the pick's own caret move has landed
+    await act(() => new Promise(r => setTimeout(r, 30)));
+    (input as HTMLTextAreaElement).setSelectionRange(8, 8);
+    await user.keyboard('x');
+    expect(input).toHaveValue('@agent-2x ');
     expect(container.querySelector('.cap-hl mark')).toBeNull();
   });
   it('offers slash commands only at the start', async () => {

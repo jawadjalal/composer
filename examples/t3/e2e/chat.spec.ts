@@ -25,7 +25,7 @@ test("the Captain family: compose, plan, approve, swarm, tests, reply", async ({
 
   await approve.click();
   // the swarm, the tests, then the Captain's reply
-  await expect(page.getByText(/94 tests/)).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText(/94 tests/).first()).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: "stills/t3-done.png", fullPage: false });
 
