@@ -162,8 +162,8 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
   );
 });
 
-const MIRROR = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
-  'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'word-spacing', 'text-align', 'text-transform', 'text-indent', 'tab-size', 'direction', 'overflow-y'];
+// what a className or style on Input usually changes; the textarea's own UA resets are matched in the CSS
+const MIRROR = ['top', 'right', 'bottom', 'left'].map(s => 'padding-' + s).concat('font-family font-size font-weight line-height letter-spacing text-align direction overflow-y'.split(' '));
 
 /** Where each picked mention sits in the text: whole tokens only, so a half-deleted one stops being marked. */
 function mentionRanges(value: string, mentions: readonly Mention[]) {
@@ -171,7 +171,7 @@ function mentionRanges(value: string, mentions: readonly Mention[]) {
   for (const m of mentions) {
     const t = m.trigger + m.label;
     for (let i = value.indexOf(t); i >= 0; i = value.indexOf(t, i + 1)) {
-      const before = i === 0 ? ' ' : value[i - 1] ?? ' ', after = value[i + t.length] ?? ' ';
+      const before = value[i - 1] ?? ' ', after = value[i + t.length] ?? ' ';
       if (/\s/.test(before) && /\s/.test(after)) hits.push({ a: i, b: i + t.length });
     }
   }
