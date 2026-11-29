@@ -230,8 +230,8 @@ CI measures each import with size-limit (minified and gzipped, React excluded) a
 
 | Import | gzip | Budget |
 |---|---|---|
-| `{ Composer, fromChat }`: every part and the styles, with only the logos you pass | 12.7 kB | 13 kB |
-| `CaptainComposer` with all 20 logos | 20.6 kB | 21 kB |
+| `{ Composer, fromChat }`: every part and the styles, with only the logos you pass | 13.1 kB | 13.2 kB |
+| `CaptainComposer` with all 20 logos | 21.0 kB | 21.2 kB |
 | `useComposer` from `/core`, headless | 4.1 kB | 4.5 kB |
 | `fromChat` from `/ai-sdk` | 0.4 kB | 1 kB |
 
