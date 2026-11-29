@@ -37,7 +37,7 @@ describe('sending', () => {
     const { user, input, onSubmit } = setup();
     await user.type(input, 'Ship dark mode{Enter}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ text: 'Ship dark mode', model: 'opus', captain: { enabled: true, size: 12 } });
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ text: 'Ship dark mode', model: 'opus', captain: { enabled: true, size: 12 } });
     expect(input).toHaveValue('');
   });
   it('makes a new line on Shift+Enter and sends nothing empty', async () => {
@@ -82,12 +82,12 @@ describe('the @ and / menu', () => {
     await user.keyboard('{ArrowDown}');
     const active = within(list).getAllByRole('option')[1];
     expect(active).toHaveAttribute('aria-selected', 'true');
-    expect(input).toHaveAttribute('aria-activedescendant', active.id);
+    expect(input).toHaveAttribute('aria-activedescendant', active!.id);
     await user.keyboard('{Enter}');
     expect(input).toHaveValue('ask @agent-2 ');
     expect(screen.queryByRole('listbox')).toBeNull();
     await user.type(input, 'go{Enter}');
-    expect(onSubmit.mock.calls[0][0].mentions).toEqual([{ id: 'agent-2', label: 'agent-2', kind: 'agent', trigger: '@' }]);
+    expect(onSubmit.mock.calls[0]![0].mentions).toEqual([{ id: 'agent-2', label: 'agent-2', kind: 'agent', trigger: '@' }]);
   });
   it('closes on Escape without sending, and stays closed for that mention', async () => {
     const { user, input, onSubmit } = setup();
@@ -134,7 +134,7 @@ describe('a running turn', () => {
     expect(screen.getByRole('list', { name: 'Queued, 1 waiting' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'finish' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ text: 'and add tests', queued: true });
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ text: 'and add tests', queued: true });
   });
   it('announces the turn to screen readers', async () => {
     const { rerender } = render(<CaptainComposer status="ready" agentLabel="Captain" />);
@@ -198,7 +198,7 @@ describe('attachments', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByText(/Too large/)).toBeInTheDocument();
     await user.keyboard('{Enter}');
-    expect(onSubmit.mock.calls[0][0].attachments.map((a: { name: string }) => a.name)).toEqual(['notes.md']);
+    expect(onSubmit.mock.calls[0]![0].attachments.map((a: { name: string }) => a.name)).toEqual(['notes.md']);
     await user.click(screen.getByRole('button', { name: 'Remove video.mov' }));
     expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
   });
@@ -251,8 +251,8 @@ describe('fromChat (Vercel AI SDK)', () => {
     const chat = { status: 'ready' as const, sendMessage: vi.fn(), stop: vi.fn() };
     const file = new File(['hello'], 'a.txt', { type: 'text/plain' });
     await fromChat(chat).onSubmit!({ text: '', mentions: [], attachments: [{ id: '1', name: 'a.txt', type: 'text/plain', file, status: 'ready' }] });
-    const files = chat.sendMessage.mock.calls[0][0].files;
+    const files = chat.sendMessage.mock.calls[0]![0].files;
     expect(files[0]).toMatchObject({ type: 'file', mediaType: 'text/plain', filename: 'a.txt' });
-    expect(files[0].url).toMatch(/^data:text\/plain;base64,/);
+    expect(files[0]!.url).toMatch(/^data:text\/plain;base64,/);
   });
 });

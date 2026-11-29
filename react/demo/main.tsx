@@ -34,7 +34,7 @@ function App() {
   const [status, setStatus] = useState<ComposerStatus>(q.get('state') === 'busy' ? 'streaming' : 'ready');
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [usage, setUsage] = useState({ tokens: 0, usd: 0 });
-  const timer = useRef<ReturnType<typeof setInterval>>();
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const stop = () => { clearInterval(timer.current); setStatus('ready'); };
   const send = (m: ComposerMessage) => {
     setMsgs(x => [...x, { role: 'user', text: m.text || `${m.attachments.length} file(s)` }, { role: 'assistant', text: '' }]);

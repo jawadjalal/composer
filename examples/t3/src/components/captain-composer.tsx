@@ -225,7 +225,7 @@ export function ModelPicker({ className }: { className?: string }) {
   const cur = models.find(m => m.id === c.model) ?? models[0];
   useEffect(() => { if (pop.open) { setActive(Math.max(0, models.findIndex(m => m.id === c.model))); pop.panel.current?.focus(); } }, [pop.open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!models.length) return null;
-  const choose = (i: number) => { c.setModel(models[i].id); c.say(`Model: ${models[i].label}`); pop.close(); };
+  const choose = (i: number) => { const m = models[i]; if (!m) return; c.setModel(m.id); c.say(`Model: ${m.label}`); pop.close(); };
   const key = (e: RKeyboardEvent) => {
     const n = models.length;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % n); }
@@ -277,7 +277,8 @@ function Radios<T extends string | number>({ label, options, value, onChange, de
     if (nextKeys.includes(e.key)) j = (idx + 1) % n; else if (prevKeys.includes(e.key)) j = (idx - 1 + n) % n;
     else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = n - 1;
     if (j < 0) return;
-    e.preventDefault(); onChange(options[j].v); refs.current[j]?.focus();
+    const o = options[j]; if (!o) return;
+    e.preventDefault(); onChange(o.v); refs.current[j]?.focus();
   };
   const gid = useId();
   return (
@@ -308,7 +309,7 @@ const AUTONOMY: { v: Autonomy; label: string; d: string }[] = [
   { v: 'full', label: 'Full send', d: 'Never asks; stops at the budget' },
 ];
 const TYPES = ['review', 'tests', 'build', 'research', 'security', 'docs', 'design', 'ship'];
-const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const nlab = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
 
 export interface CaptainProps {

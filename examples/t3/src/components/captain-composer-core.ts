@@ -27,7 +27,7 @@ export function findTrigger(value: string, caret: number, triggers: TriggerConfi
   for (const trigger of triggers) {
     const i = before.lastIndexOf(trigger.char);
     if (i < 0) continue;
-    if (trigger.startOnly ? before.slice(0, i).trim() !== '' : i > 0 && !/\s/.test(before[i - 1])) continue;
+    if (trigger.startOnly ? before.slice(0, i).trim() !== '' : i > 0 && !/\s/.test(before[i - 1] ?? '')) continue;
     const query = before.slice(i + 1);
     if (/\s/.test(query) || query.length > 40) continue;
     return { trigger, start: i, query };
@@ -131,7 +131,7 @@ export function useComposer(o: ComposerOptions = {}) {
     });
     if (!made.length) return;
     setAttachments(a => a.concat(made));
-    say(made.length === 1 ? `Attached ${made[0].name}` : `Attached ${made.length} files`);
+    say(made.length === 1 ? `Attached ${made[0]?.name}` : `Attached ${made.length} files`);
     const up = latest.current.upload;
     if (up) made.filter(a => a.status === 'uploading').forEach(a => {
       up(a.file as File).then(({ url }) => setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, url, status: 'ready' } : x)),
@@ -203,7 +203,7 @@ export function useComposer(o: ComposerOptions = {}) {
     if (menu && menu.items.length) {
       const n = menu.items.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; setMenu({ ...menu, active: (menu.active + d + n) % n }); return; }
-      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(menu.items[menu.active]); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const it = menu.items[menu.active]; if (it) pick(it); return; }
       if (e.key === 'Escape') { e.preventDefault(); dismissed.current = menu.start; setMenu(null); return; }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); return; }
@@ -249,7 +249,7 @@ export function useComposer(o: ComposerOptions = {}) {
     'aria-selected': !!menu && menu.active === i,
     onMouseDown: (e: MouseEvent) => e.preventDefault(),
     onMouseMove: () => setMenu(m => (m && m.active !== i ? { ...m, active: i } : m)),
-    onClick: () => menu && pick(menu.items[i]),
+    onClick: () => { const it = menu?.items[i]; if (it) pick(it); },
   }), [ids, menu, pick]);
 
   const sendMode: 'send' | 'queue' | 'stop' = busy ? (hasText || ready.length ? 'queue' : 'stop') : 'send';
