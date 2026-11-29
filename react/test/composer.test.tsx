@@ -172,7 +172,7 @@ describe('a running turn', () => {
   });
   it('holds the next message while a send is still settling, then sends it in order', async () => {
     let settle = () => {};
-    const onSubmit = vi.fn(() => new Promise<void>(r => { settle = r; }));
+    const onSubmit = vi.fn((_m: ComposerMessage) => new Promise<void>(r => { settle = r; }));
     const user = userEvent.setup();
     render(<CaptainComposer onSubmit={onSubmit} />);
     const input = screen.getByRole('textbox');
@@ -185,7 +185,7 @@ describe('a running turn', () => {
     expect(onSubmit.mock.calls[1]![0]).toMatchObject({ text: 'also X', queued: true });
   });
   it('puts a message back when the send fails', async () => {
-    const onSubmit = vi.fn(() => Promise.reject(new Error('offline')));
+    const onSubmit = vi.fn((_m: ComposerMessage) => Promise.reject(new Error("offline")));
     const user = userEvent.setup();
     render(<CaptainComposer onSubmit={onSubmit} />);
     const input = screen.getByRole('textbox');
