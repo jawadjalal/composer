@@ -34,7 +34,7 @@ export async function toFileParts(attachments: Attachment[]): Promise<FilePart[]
 }
 
 export interface FromChatOptions {
-  /** Extra request body per message. The model, the Captain settings and the mentions are always sent. */
+  /** Extra request body per message. The model, the Captain toggle and the mentions are always sent. */
   body?: (message: ComposerMessage) => object;
   headers?: Record<string, string>;
 }

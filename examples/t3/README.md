@@ -3,10 +3,9 @@
 The Captain family in a fresh `create-t3-app` (Next.js App Router, Tailwind v4):
 
 - the [composer](https://github.com/jawadjalal/composer), where you ask;
-- the [transcript](https://github.com/jawadjalal/transcript), which draws the Captain's plan, swarm and tests as blocks;
-- a [loader](https://github.com/jawadjalal/loaders), the Captain's thinking state until the first token.
+- the [transcript](https://github.com/jawadjalal/transcript), which draws the Captain's plan, swarm and tests as blocks, and where the run's status lives.
 
-Each was installed from its own shadcn registry, and all three read the same `--captain-*` tokens.
+Each was installed from its own shadcn registry, and both read the same `--captain-*` tokens.
 
 ```bash
 npm ci
@@ -29,7 +28,6 @@ npx create-t3-app@7.40.0 t3 --CI --tailwind --appRouter --noGit
 cd t3
 npx shadcn@latest add https://jawadjalal.com/composer/r/composer.json
 npx shadcn@latest add https://captain-transcript.vercel.app/r/captain-transcript.json
-npx shadcn@latest add https://captain-loaders.vercel.app/r/thinking.json
 npm i ai @ai-sdk/react @ai-sdk/openai-compatible zod
 ```
 
@@ -37,6 +35,6 @@ Then:
 
 - `src/app/api/chat/route.ts`: `streamText` with the Captain's tools, to Morph or the replay.
 - `src/app/_components/chat.tsx`: `useChat()`; the transcript reads `fromUIMessages(messages)` and the composer spreads `fromChat(chat)`.
-- `src/server/captain-tools.ts`: plan, choice, swarm and tests, from the transcript's example. The system prompt sizes the plan to the swarm you set in the composer's Captain control.
+- `src/server/captain-tools.ts`: plan, choice, swarm and tests, from the transcript's example. The Captain decides the plan and the swarm; with the composer's Captain toggle off, one agent answers with a small plan.
 
 CI runs this example from a clean clone on every pull request: a cold install, the registry install, `next build`, one streamed reply, and the whole run in a browser with axe.

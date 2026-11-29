@@ -104,15 +104,10 @@
 .cap-ctl:hover, .cap-ctl:focus-visible, .cap-ctl[aria-expanded="true"] { background: var(--captain-hover); }
 .cap-ctl:active { transform: scale(.96); }
 .cap-ctl .cap-icon:last-child { color: var(--captain-ink-3); }
-.cap-ctl-d { font-weight: var(--captain-weight); color: var(--captain-ink-3); font-size: var(--captain-text-xs); }
 .cap-icon-btn { width: var(--captain-control); padding: 0; justify-content: center; }
-.cap-status { margin-inline-start: 6px; font-size: var(--captain-text-xs); color: var(--captain-ink-2); white-space: nowrap; }
-.cap-status .cap-num { color: var(--captain-ink-3); }
-.cap-meter { display: inline-flex; gap: 6px; margin-inline-start: 6px; font-size: var(--captain-text-xs); color: var(--captain-ink-2); white-space: nowrap; }
-.cap-meter-t { color: var(--captain-ink-3); }
-.cap-meter-b { color: var(--captain-ink-3); }
-.cap-meter[data-state="warn"] { color: var(--captain-warning); }
-.cap-meter[data-state="over"] { color: var(--captain-danger); }
+/* the Captain toggle: ink when it leads, quiet when one agent answers */
+.cap-captain[aria-pressed="false"] { color: var(--captain-ink-3); }
+.cap-captain[aria-pressed="false"] .cap-mark { opacity: .55; }
 
 /* send: the ink block; a square while a turn runs */
 .cap-send {
@@ -126,7 +121,8 @@
   color: var(--captain-primary-ink);
   transition: opacity var(--captain-duration-fast) var(--captain-ease), transform var(--captain-duration-fast) var(--captain-ease-spring);
 }
-.cap-send:disabled { opacity: .28; cursor: default; }
+/* nothing to send: a quiet bare arrow; words in the field fill it to the ink block */
+.cap-send:disabled { background: transparent; color: var(--captain-ink-3); cursor: default; }
 .cap-send:not(:disabled):hover { opacity: .88; }
 .cap-send:not(:disabled):active { transform: scale(.92); }
 .cap-send:focus-visible { opacity: .8; }
@@ -136,21 +132,7 @@
 @keyframes cap-rise { 0% { transform: translateY(9px); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* a file dragged over the composer lights the well */
 .cap-composer[data-dragging] .cap-well { box-shadow: var(--captain-sink-shadow), inset 0 0 0 1.5px var(--captain-accent); background: var(--captain-accent-tint); }
-.cap-thinking { display: inline-flex; align-items: center; gap: 6px; color: var(--captain-ink-2); }
 
-/* the footer band: context such as the repo and branch */
-.cap-footer {
-  display: flex;
-  align-items: center;
-  gap: var(--captain-space-3);
-  min-height: 38px;
-  padding: 0 var(--captain-space-3);
-  border-radius: 0 0 var(--captain-radius) var(--captain-radius);
-  background: var(--captain-band);
-  box-shadow: inset 0 1px 0 var(--captain-rim-soft);
-  font-size: var(--captain-text-xs);
-  color: var(--captain-ink-2);
-}
 
 /* popovers: menus, the model list and the Captain panel open upward from their control */
 .cap-pop {
@@ -199,32 +181,6 @@
 .cap-brand { display: block; flex: none; }
 .dark .cap-brand.is-dark, [data-theme="dark"] .cap-brand.is-dark { filter: invert(1); }
 
-/* the Captain panel: segmented controls, the active option a black pill */
-.cap-dialog { min-width: min(368px, calc(100vw - 32px)); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.cap-field { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 4px 12px; }
-.cap-field-col { grid-template-columns: 1fr; }
-.cap-field-l { font-size: var(--captain-text-sm); color: var(--captain-ink-2); }
-.cap-field-d { grid-column: 2; font-size: var(--captain-text-xs); color: var(--captain-ink-3); }
-.cap-seg { display: flex; gap: 2px; justify-self: end; }
-.cap-seg-b {
-  height: 28px;
-  padding: 0 10px;
-  white-space: nowrap;
-  border-radius: var(--captain-radius-chip);
-  font-size: var(--captain-text-sm);
-  color: var(--captain-ink-2);
-  transition: background-color var(--captain-duration-fast) var(--captain-ease), color var(--captain-duration-fast) var(--captain-ease);
-}
-.cap-seg-b:hover, .cap-seg-b:focus-visible { background: var(--captain-hover); color: var(--captain-ink); }
-.cap-seg-b[aria-checked="true"] { background: var(--captain-primary); color: var(--captain-primary-ink); }
-.cap-types { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
-.cap-switch-row { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: var(--captain-radius-chip); font-size: var(--captain-text-sm); text-align: start; }
-.cap-switch-row:hover, .cap-switch-row:focus-visible { background: var(--captain-hover); }
-.cap-switch { position: relative; margin-inline-start: auto; width: 28px; height: 16px; flex: none; border-radius: max(3px, var(--captain-radius-chip)); background: var(--captain-rim-strong); transition: background-color var(--captain-duration) var(--captain-ease); }
-.cap-switch i { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 12px; height: 12px; border-radius: max(2px, calc(var(--captain-radius-chip) - 2px)); background: var(--captain-surface); box-shadow: var(--captain-raise); transition: transform var(--captain-duration) var(--captain-ease-spring); }
-.cap-switch-row[aria-checked="true"] .cap-switch { background: var(--captain-primary); }
-.cap-switch-row[aria-checked="true"] .cap-switch i { transform: translateX(12px); }
-[dir="rtl"] .cap-switch-row[aria-checked="true"] .cap-switch i { transform: translateX(-12px); }
 
 /* attachments: one row above the field */
 .cap-atts { display: flex; gap: var(--captain-space-3); overflow-x: auto; margin: 0; padding: 10px var(--captain-space-3) 2px; list-style: none; scrollbar-width: none; }
@@ -250,17 +206,8 @@
 @media (pointer: coarse) {
   .cap-ctl, .cap-icon-btn { height: var(--captain-control-touch); min-width: var(--captain-control-touch); }
   .cap-send { width: 44px; height: 44px; }
-  .cap-row, .cap-switch-row { min-height: 44px; }
-  .cap-seg-b { height: 40px; }
+  .cap-row { min-height: 44px; }
   .cap-att-x, .cap-q-b { width: 44px; height: 44px; }
-}
-/* narrow: the descriptions go first, then labels give way to marks */
-@media (max-width: 420px) {
-  .cap-ctl-d, .cap-status { display: none; }
-  .cap-dialog { min-width: min(320px, calc(100vw - 32px)); }
-  .cap-field { grid-template-columns: 1fr; }
-  .cap-seg { justify-self: start; flex-wrap: wrap; }
-  .cap-field-d { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cap-pop { animation: none; }

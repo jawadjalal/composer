@@ -6,16 +6,14 @@ import { useMemo, useState } from "react";
 
 import { CaptainComposer } from "~/components/captain-composer";
 import { fromChat } from "~/components/captain-composer-ai-sdk";
-import { DEFAULT_CAPTAIN } from "~/components/captain-composer-core";
 import { deepseek } from "~/components/captain-composer-brands";
 import type { MentionItem, ModelOption } from "~/components/captain-composer-types";
 import { CaptainMark, CaptainTranscript } from "~/components/captain-transcript";
 import { fromUIMessages, toolOutputFor } from "~/components/captain-transcript-ai-sdk";
-import { Thinking } from "~/components/loaders/thinking";
 
 const models: ModelOption[] = [
-  { id: "morph-dsv41flash-1017", label: "DeepSeek V4.1 Flash", description: "fast", brand: "deepseek" },
-  { id: "morph-kimik31", label: "Kimi K3.1", description: "deep" },
+  { id: "morph-dsv41flash-1017", label: "DeepSeek V4.1 Flash", brand: "deepseek" },
+  { id: "morph-kimik31", label: "Kimi K3.1" },
 ];
 
 const agents: MentionItem[] = [
@@ -62,6 +60,7 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
       </main>
 
       <section className="captain-dock" aria-label="Ask the Captain">
+        {chat.error && <p className="captain-error">The reply failed: {chat.error.message}</p>}
         <CaptainComposer
           {...fromChat(chat)}
           value={draft}
@@ -73,9 +72,6 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
             { char: "/", items: skills, startOnly: true },
           ]}
           agentLabel="Captain"
-          defaultCaptain={{ ...DEFAULT_CAPTAIN, size: 24 }}
-          thinking={<><Thinking size={18} label="Thinking" />Thinking</>}
-          footer={chat.error ? <span className="captain-error">The reply failed: {chat.error.message}</span> : "examples/t3 · main"}
         />
       </section>
     </div>

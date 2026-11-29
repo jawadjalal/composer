@@ -1,6 +1,6 @@
 # Captain composer for React
 
-The message box for an agent app: mentions, skills, files, a model picker, the Captain swarm control, a queue for follow-ups while a turn runs, and stop. It has a typed headless core, composable styled parts, and an adapter for the Vercel AI SDK. It is safe for SSR and the App Router, and works with React 18.2 and 19.
+The message box for an agent app, and nothing else: the field (with `@` mentions and `/` skills), attach, the model, a Captain toggle, and send, which becomes stop while the Captain works. Status, spend and the plan live in your thread, not here. It has a typed headless core, composable styled parts, and an adapter for the Vercel AI SDK. It is safe for SSR and the App Router, and works with React 18.2 and 19.
 
 - [Install](#install)
 - [Quick start](#quick-start)
@@ -77,7 +77,7 @@ export function Chat() {
 import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from 'ai';
 
 export async function POST(req: Request) {
-  const { messages, model, captain } = (await req.json()) as { messages: UIMessage[]; model?: string; captain?: { enabled: boolean; size: number } };
+  const { messages, model, captain } = (await req.json()) as { messages: UIMessage[]; model?: string; captain?: boolean };
   const result = streamText({ model: model ?? 'anthropic/claude-sonnet-5-5', messages: await convertToModelMessages(messages) });
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
 }
@@ -85,10 +85,10 @@ export async function POST(req: Request) {
 
 The adapter is typed against the shape of `useChat()`, not the package, so it adds no dependency and keeps working across AI SDK minor versions.
 
-[`examples/t3`](../examples/t3) is the whole Captain family on create-t3-app: this composer, the [transcript](https://github.com/jawadjalal/transcript) drawing the Captain's plan, swarm and tests as blocks, and the [thinking loader](https://github.com/jawadjalal/loaders) while a turn waits, each installed from its own registry. With `MORPH_API_KEY` it streams DeepSeek V4.1 Flash on Morph (first token about 0.4 s); without, it replays a recorded Morph run with its real timings.
+[`examples/t3`](../examples/t3) is the whole Captain family on create-t3-app: this composer and the [transcript](https://github.com/jawadjalal/transcript) drawing the Captain's plan, swarm and tests as blocks, each installed from its own registry. With `MORPH_API_KEY` it streams DeepSeek V4.1 Flash on Morph (first token about 0.4 s); without, it replays a recorded Morph run with its real timings.
 
 ```tsx
-<CaptainComposer {...fromChat(chat)} brands={[deepseek]} thinking={<Thinking size={18} />} />
+<CaptainComposer {...fromChat(chat)} brands={[deepseek]} agentLabel="Captain" />
 ```
 
 ## Parts
@@ -106,8 +106,8 @@ import { Composer } from '@/components/captain-composer';
   <Composer.Toolbar>
     <Composer.AttachButton />
     <Composer.ModelPicker />
+    <Composer.Captain />
     <Composer.Spacer />
-    <Composer.Status />
     <Composer.Send />
   </Composer.Toolbar>
 </Composer.Root>
@@ -127,11 +127,11 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `onStop` | `() => void` | | The stop button, or Escape while a turn runs. |
 | `disabled` | `boolean` | `false` | |
 | `disabledReason` | `string` | | Shown as the placeholder and read out. |
-| `queue` | `boolean` | `true` | Messages sent while a turn runs wait and go out in order. After Stop or an error they keep waiting. With `false`, Enter during a turn keeps the draft. |
+| `queue` | `boolean` | `true` | Enter while a turn runs adds the message to the task: it waits and goes out in order when the turn ends. After Stop or an error it keeps waiting. With `false`, Enter during a turn keeps the draft. |
 | `triggers` | `TriggerConfig[]` | `[]` | `@` mentions, `/` skills, any character. |
 | `models` | `ModelOption[]` | `[]` | |
 | `model` / `defaultModel` / `onModelChange` | `string` / `string` / `(id) => void` | first model | Controlled or uncontrolled. |
-| `captain` / `defaultCaptain` / `onCaptainChange` | `CaptainSettings` | on, 12 agents, ask on risk, $2 | Controlled or uncontrolled. |
+| `captain` / `defaultCaptain` / `onCaptainChange` | `boolean` | on | The Captain toggle. On, the Captain plans and decides the swarm; off, one agent answers. |
 | `accept` | `string` | | As in `<input accept>`. |
 | `maxFileSize` | `number` | 25 MB | Larger files stay, marked as errors. |
 | `maxAttachments` | `number` | | |
@@ -153,17 +153,14 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `Composer.Menu` | | The `@` and `/` list (`role="listbox"`), tied to the field with `aria-activedescendant`. |
 | `Composer.Toolbar` | any `div` attribute | `role="toolbar"`. |
 | `Composer.Spacer` | | Pushes what follows to the end. |
-| `Composer.Footer` | any `div` attribute | The band under the box, such as the repo and branch. |
-| `Composer.Send` | any `button` attribute | Send, Queue message, or Stop, by state. |
+| `Composer.Send` | any `button` attribute | Send, and Stop while a turn runs. |
 | `Composer.AttachButton` | any `button` attribute | Opens the file picker. Files can also be pasted or dropped. |
 | `Composer.Attachments` | `className` | The files, with progress, errors and remove buttons. |
-| `Composer.ModelPicker` | `className` | A button and a listbox of models, with real brand marks. |
-| `Composer.Captain` | `sizes` ([6, 12, 24, 200, 1000]), `budgets` ([1, 2, 5]), `types` | The Captain: one agent or a swarm, size, autonomy, budget, agent types. A non-modal dialog. |
-| `Composer.Meter` | `usage: { tokens?, usd? }` | Tokens and spend. |
-| `Composer.Status` | `label`, `thinking` | How long the turn has run, as plain type. `thinking` (a loader, say) shows until the first token. |
-| `Composer.Queue` | `className` | Waiting messages, which can be edited or removed. |
+| `Composer.ModelPicker` | `className` | The model's name and mark; opens a listbox of models. |
+| `Composer.Captain` | `className` | One toggle (`aria-pressed`). The Captain decides the plan, the swarm and when to ask. |
+| `Composer.Queue` | `className` | Messages added during a turn, waiting for it to end; each can be edited or removed. Renders nothing when empty. |
 
-`CaptainComposer` takes the Root props plus `placeholder`, `usage`, `footer`, `noCaptain` and `thinking`. It shows all 20 logos unless you pass `brands`.
+`CaptainComposer` takes the Root props plus `placeholder` (by default "Ask the Captain", "Ask <model>" with the Captain off, "Add to the task" while it works) and `noCaptain`. It shows all 20 logos unless you pass `brands`.
 
 ## Headless
 
@@ -212,15 +209,15 @@ Every ink passes WCAG AA on every surface it sits on, in both themes; TOKENS.md 
 ## Accessibility
 
 - The field is a textarea with `aria-autocomplete="list"`, `aria-controls` and `aria-activedescendant` while the menu is open, so focus never leaves it.
-- The model list is a `listbox`; the Captain is a `dialog` of radio groups (roving tabindex, arrow keys follow the reading direction in RTL) and switches.
+- The model list is a `listbox`; the Captain is a toggle button (`aria-pressed`).
 - A polite live region says "Sent. Captain is thinking.", "Captain is responding.", "Captain finished.", "Queued. 2 waiting." and "Stopped".
-- Escape closes the open menu or dialog and returns focus to its button; with nothing open, it stops the running turn.
+- Escape closes the open menu and returns focus to its button; with nothing open, it stops the running turn.
 - Touch targets grow to 44px on coarse pointers. Under `prefers-reduced-motion` every duration is 0.
-- CI runs axe on the unit render and in Chromium, with colour contrast, in light, dark, RTL and a running turn, with each menu and the dialog open.
+- CI runs axe on the unit render and in Chromium, with colour contrast, in light, dark, RTL and a running turn, with each menu open and the Captain off.
 
 | Key | |
 |---|---|
-| Enter | Send, or queue while a turn runs |
+| Enter | Send, or add to the task while a turn runs |
 | Shift+Enter | New line |
 | Escape | Close the menu; otherwise stop the turn |
 | ↑ in an empty field | Bring back the last message, with its mentions |
@@ -233,8 +230,8 @@ CI measures each import with size-limit (minified and gzipped, React excluded) a
 
 | Import | gzip | Budget |
 |---|---|---|
-| `{ Composer, fromChat }`: every part and the styles, with only the logos you pass | 15.0 kB | 15 kB |
-| `CaptainComposer` with all 20 logos | 22.8 kB | 24 kB |
+| `{ Composer, fromChat }`: every part and the styles, with only the logos you pass | 12.7 kB | 13 kB |
+| `CaptainComposer` with all 20 logos | 20.6 kB | 21 kB |
 | `useComposer` from `/core`, headless | 4.1 kB | 4.5 kB |
 | `fromChat` from `/ai-sdk` | 0.4 kB | 1 kB |
 

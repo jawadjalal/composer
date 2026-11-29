@@ -77,7 +77,7 @@
         "react",
         "react-dom"
       ],
-      "limit": "24 kB",
+      "limit": "21 kB",
       "gzip": true
     },
     {
@@ -88,7 +88,7 @@
         "react",
         "react-dom"
       ],
-      "limit": "15 kB",
+      "limit": "13 kB",
       "gzip": true
     },
     {

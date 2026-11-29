@@ -5,7 +5,7 @@ import { Instrument_Sans } from "next/font/google";
 
 export const metadata: Metadata = {
   title: "Captain on T3",
-  description: "create-t3-app with the Captain composer, transcript and loaders, each from its shadcn registry",
+  description: "create-t3-app with the Captain composer and transcript, each from its shadcn registry",
   icons: [{ rel: "icon", url: "/favicon.ico" }],
 };
 

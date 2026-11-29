@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CaptainComposer, Composer, fromChat, type ComposerMessage, type ComposerStatus, type RootProps } from '../src';
 
 const MODELS = [
-  { id: 'opus', label: 'Opus 5.5', description: 'medium' },
+  { id: 'opus', label: 'Opus 5.5' },
   { id: 'sonnet', label: 'Sonnet 5.5' },
   { id: 'gpt', label: 'GPT-5', brand: 'openai' },
 ];
@@ -21,7 +21,7 @@ function setup(props: Partial<RootProps> = {}) {
   const onSubmit = vi.fn<(m: ComposerMessage) => void>();
   const onStop = vi.fn();
   const user = userEvent.setup();
-  const r = render(<CaptainComposer models={MODELS} triggers={TRIGGERS} defaultCaptain={{ enabled: true, size: 12, autonomy: 'risk', budget: 2, types: ['build', 'review'] }}
+  const r = render(<CaptainComposer models={MODELS} triggers={TRIGGERS} defaultCaptain
     onSubmit={onSubmit} onStop={onStop} {...props} />);
   const input = screen.getByRole('textbox', { name: 'Message' });
   return { ...r, user, input, onSubmit, onStop };
@@ -35,16 +35,16 @@ async function noViolations(node: Element) {
 }
 
 describe('sending', () => {
-  it('sends the Captain settings it shows when none are passed', async () => {
+  it('sends the Captain on when nothing is passed, as the toggle shows', async () => {
     const onSubmit = vi.fn<(m: ComposerMessage) => void>();
     const user = userEvent.setup();
     render(<CaptainComposer models={MODELS} onSubmit={onSubmit} />);
-    expect(screen.getByRole('button', { name: /Captain, swarm of 12/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Captain', pressed: true })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'go{Enter}');
-    expect(onSubmit.mock.calls[0]![0].captain).toMatchObject({ enabled: true, size: 12 });
+    expect(onSubmit.mock.calls[0]![0].captain).toBe(true);
   });
 
-  it('sends no Captain settings when the control is hidden', async () => {
+  it('sends no Captain when the toggle is hidden', async () => {
     const onSubmit = vi.fn<(m: ComposerMessage) => void>();
     const user = userEvent.setup();
     render(<CaptainComposer models={MODELS} onSubmit={onSubmit} noCaptain />);
@@ -52,11 +52,11 @@ describe('sending', () => {
     expect(onSubmit.mock.calls[0]![0].captain).toBeUndefined();
   });
 
-  it('sends on Enter with the text, model and Captain settings', async () => {
+  it('sends on Enter with the text, model and Captain', async () => {
     const { user, input, onSubmit } = setup();
     await user.type(input, 'Ship dark mode{Enter}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ text: 'Ship dark mode', model: 'opus', captain: { enabled: true, size: 12 } });
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ text: 'Ship dark mode', model: 'opus', captain: true });
     expect(input).toHaveValue('');
   });
   it('makes a new line on Shift+Enter and sends nothing empty', async () => {
@@ -181,8 +181,10 @@ describe('a running turn', () => {
     const user = userEvent.setup();
     render(<Driven onSubmit={onSubmit} />);
     const input = screen.getByRole('textbox');
+    expect(input).toHaveAttribute('placeholder', 'Add to the task');
     await user.type(input, 'and add tests');
-    expect(screen.getByRole('button', { name: 'Queue message' })).toBeEnabled();
+    // the button stays Stop; Enter adds to the task
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
     await user.keyboard('{Enter}');
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole('list', { name: 'Queued, 1 waiting' })).toBeInTheDocument();
@@ -267,22 +269,27 @@ describe('the model picker', () => {
 });
 
 describe('the Captain', () => {
-  it('opens a dialog of radio groups and switches, keyboard only', async () => {
+  it('is one toggle: on, off, and what it shows is what gets sent', async () => {
     const onCaptainChange = vi.fn();
-    const { user } = setup({ onCaptainChange });
-    await user.click(screen.getByRole('button', { name: 'Captain, swarm of 12' }));
-    const dlg = screen.getByRole('dialog', { name: 'Captain' });
-    await noViolations(document.body);
-    const swarm = within(dlg).getByRole('radiogroup', { name: 'Swarm' });
-    within(swarm).getByRole('radio', { name: '12' }).focus();
-    await user.keyboard('{ArrowRight}');
-    expect(onCaptainChange).toHaveBeenLastCalledWith(expect.objectContaining({ size: 24 }));
-    expect(within(swarm).getByRole('radio', { name: '24' })).toHaveFocus();
-    await user.click(within(dlg).getByRole('switch', { name: 'Tests' }));
-    expect(onCaptainChange).toHaveBeenLastCalledWith(expect.objectContaining({ types: ['build', 'review', 'tests'] }));
-    await user.keyboard('{Escape}');
+    const { user, input, onSubmit } = setup({ onCaptainChange });
+    const toggle = screen.getByRole('button', { name: 'Captain' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(input).toHaveAttribute('placeholder', 'Ask the Captain');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await user.type(input, 'x');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+    await user.clear(input);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: /Captain, swarm of/ })).toHaveFocus();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(onCaptainChange).toHaveBeenLastCalledWith(false);
+    expect(input).toHaveAttribute('placeholder', 'Ask Opus 5.5');
+    await user.click(toggle);
+    expect(input).toHaveAttribute('placeholder', 'Ask the Captain');
+    await user.click(toggle);
+    await user.type(input, 'go{Enter}');
+    expect(onSubmit.mock.calls[0]![0].captain).toBe(false);
+    await noViolations(document.body);
   });
 });
 
@@ -304,12 +311,7 @@ describe('attachments', () => {
 });
 
 describe('feel', () => {
-  it('shows your thinking indicator until the first token', () => {
-    const { rerender } = render(<CaptainComposer status="submitted" thinking={<i data-testid="dots" />} />);
-    expect(screen.getByTestId('dots')).toBeInTheDocument();
-    rerender(<CaptainComposer status="streaming" thinking={<i data-testid="dots" />} />);
-    expect(screen.queryByTestId('dots')).toBeNull();
-  });
+
   it('lights up while a file is dragged over it', () => {
     const { container } = render(<CaptainComposer />);
     const root = container.querySelector('.cap-composer')!;
@@ -356,8 +358,8 @@ describe('paste and handlers', () => {
 
 describe('axe, default states', () => {
   it('light, empty', async () => { const { container } = setup(); await noViolations(container); });
-  it('dark, running, with a meter and a footer', async () => {
-    const { container } = render(<div className="dark"><CaptainComposer status="streaming" usage={{ tokens: 96000, usd: .42 }} footer={<span>main</span>} defaultCaptain={{ enabled: true, size: 24, autonomy: 'full', budget: 2, types: ['build'] }} /></div>);
+  it('dark, running, Captain off', async () => {
+    const { container } = render(<div className="dark"><CaptainComposer status="streaming" defaultCaptain={false} /></div>);
     await noViolations(container);
   });
   it('right to left', async () => { const { container } = render(<div dir="rtl"><CaptainComposer models={MODELS} /></div>); await noViolations(container); });
@@ -388,12 +390,12 @@ describe('server rendering', () => {
 });
 
 describe('fromChat (Vercel AI SDK)', () => {
-  it('maps status, send and stop, and sends the Captain settings in the body', async () => {
+  it('maps status, send and stop, and sends the Captain in the body', async () => {
     const chat = { status: 'ready' as const, sendMessage: vi.fn(), stop: vi.fn() };
     const p = fromChat(chat, { body: () => ({ thread: 't1' }) });
     expect(p.status).toBe('ready');
-    await act(async () => { await p.onSubmit!({ text: 'hi', mentions: [], attachments: [], model: 'opus', captain: { enabled: true, size: 6, autonomy: 'ask', budget: 1, types: [] } }); });
-    expect(chat.sendMessage).toHaveBeenCalledWith({ text: 'hi', files: undefined }, { headers: undefined, body: { model: 'opus', captain: expect.objectContaining({ size: 6 }), mentions: [], thread: 't1' } });
+    await act(async () => { await p.onSubmit!({ text: 'hi', mentions: [], attachments: [], model: 'opus', captain: true }); });
+    expect(chat.sendMessage).toHaveBeenCalledWith({ text: 'hi', files: undefined }, { headers: undefined, body: { model: 'opus', captain: true, mentions: [], thread: 't1' } });
     p.onStop!();
     expect(chat.stop).toHaveBeenCalled();
   });

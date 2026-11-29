@@ -3,9 +3,9 @@ import {
   createContext, forwardRef, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState,
   type ButtonHTMLAttributes, type HTMLAttributes, type KeyboardEvent as RKeyboardEvent, type ReactNode, type TextareaHTMLAttributes,
 } from 'react';
-import { DEFAULT_CAPTAIN, useComposer, type ComposerApi } from './captain-composer-core';
+import { useComposer, type ComposerApi } from './captain-composer-core';
 import { STYLES } from './captain-composer-styles';
-import type { Autonomy, CaptainSettings, ComposerOptions, Mention, MentionItem, Usage } from './captain-composer-types';
+import type { ComposerOptions, Mention, MentionItem } from './captain-composer-types';
 import { BRANDS, findBrand, type Brand } from './captain-composer-brands';
 import { MARKS, TYPE_MARK, type MarkName } from './captain-composer-marks';
 
@@ -77,7 +77,6 @@ function usePopover() {
   }, [open, close]);
   return { open, setOpen, close, btn, panel };
 }
-const isRtl = (el: Element | null) => !!el && getComputedStyle(el).direction === 'rtl';
 
 /* ---------- Root ---------- */
 export interface RootProps extends ComposerOptions, Omit<HTMLAttributes<HTMLDivElement>, 'onSubmit' | 'defaultValue'> {
@@ -133,7 +132,10 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
     el.current = node;
     if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
   };
-  const busyText = c.busy && c.captain?.enabled ? 'The Captain is working. Anything you send goes to it.' : undefined;
+  const busyText = c.busy ? 'Add to the task' : undefined;
+  // the empty field says who gets it: the Captain, or with it off, the model you picked
+  const cur = c.models.find(m => m.id === c.model) ?? c.models[0];
+  const ask = placeholder ?? (c.captain ? 'Ask the Captain' : cur ? `Ask ${cur.label}` : 'Message');
   const hl = useRef<HTMLDivElement>(null);
   const spans = mentionRanges(c.value, c.mentions);
   const sync = () => { if (hl.current && el.current) hl.current.scrollTop = el.current.scrollTop; };
@@ -153,7 +155,7 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
         </div>
       )}
       <textarea {...p} ref={setRefs} className={cx('cap-input', className)}
-        placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : placeholder}
+        placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : ask}
         aria-label={rest['aria-label'] ?? 'Message'} {...rest}
         onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
         onScroll={both(onScroll, sync)} />
@@ -217,12 +219,9 @@ export const Toolbar = /* @__PURE__ */ forwardRef<HTMLDivElement, HTMLAttributes
   return <div ref={ref} role="toolbar" aria-label="Message options" aria-orientation="horizontal" className={cx('cap-toolbar', className)} {...rest} />;
 });
 export function Spacer() { return <span className="cap-spacer" aria-hidden="true" />; }
-export const Footer = /* @__PURE__ */ forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function Footer({ className, ...rest }, ref) {
-  return <div ref={ref} className={cx('cap-footer', className)} {...rest} />;
-});
 
 /* ---------- Send ---------- */
-/** Send; becomes Stop (a square) while a turn runs and the field is empty, and Queue when it isn't. */
+/** Send; becomes Stop (a square) while a turn runs. */
 export const Send = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getSendProps();
@@ -301,7 +300,6 @@ export function ModelPicker({ className }: { className?: string }) {
         onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pop.setOpen(true); } }}>
         <BrandMark name={cur?.brand ?? cur?.label} />
         <span>{cur?.label}</span>
-        {cur?.description && <span className="cap-ctl-d">{cur.description}</span>}
         <Icon d={I.chev} size={12} />
       </button>
       {pop.open && (
@@ -312,7 +310,6 @@ export function ModelPicker({ className }: { className?: string }) {
               onMouseMove={() => setActive(i)} onClick={() => choose(i)}>
               <span className="cap-im"><BrandMark name={m.brand ?? m.label} /></span>
               <span className="cap-row-l">{m.label}</span>
-              {m.description && <span className="cap-row-d">{m.description}</span>}
               {m.id === c.model && <span className="cap-row-check"><Icon d={I.check} size={12} /></span>}
             </div>
           ))}
@@ -322,149 +319,20 @@ export function ModelPicker({ className }: { className?: string }) {
   );
 }
 
-/* ---------- segmented radio group (roving tabindex) ---------- */
-function Radios<T extends string | number>({ label, options, value, onChange, describe }: {
-  label: string; options: { v: T; label: string }[]; value: T; onChange: (v: T) => void; describe?: string;
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const idx = Math.max(0, options.findIndex(o => o.v === value));
-  const key = (e: RKeyboardEvent<HTMLButtonElement>) => {
-    const rtl = isRtl(e.currentTarget), n = options.length;
-    const nextKeys = ['ArrowDown', rtl ? 'ArrowLeft' : 'ArrowRight'], prevKeys = ['ArrowUp', rtl ? 'ArrowRight' : 'ArrowLeft'];
-    let j = -1;
-    if (nextKeys.includes(e.key)) j = (idx + 1) % n; else if (prevKeys.includes(e.key)) j = (idx - 1 + n) % n;
-    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = n - 1;
-    if (j < 0) return;
-    const o = options[j]; if (!o) return;
-    e.preventDefault(); onChange(o.v); refs.current[j]?.focus();
-  };
-  const gid = useId();
+/* ---------- Captain ---------- */
+/** The Captain toggle. On, the Captain plans the work and decides the swarm; off, one agent answers. */
+export function Captain({ className }: { className?: string }) {
+  const c = useComposerContext();
+  const on = c.captain !== false;
+  // in a custom layout with no captain passed, what the toggle shows is what gets sent
+  useEffect(() => { if (c.captain === undefined) c.setCaptain(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="cap-field">
-      <span className="cap-field-l" id={`${gid}-l`}>{label}</span>
-      <div className="cap-seg" role="radiogroup" aria-labelledby={`${gid}-l`} aria-describedby={describe ? `${gid}-d` : undefined}>
-        {options.map((o, i) => (
-          <button key={String(o.v)} ref={el => { refs.current[i] = el; }} type="button" role="radio" aria-checked={o.v === value} tabIndex={i === idx ? 0 : -1}
-            className="cap-seg-b" onClick={() => onChange(o.v)} onKeyDown={key}>{o.label}</button>
-        ))}
-      </div>
-      {describe && <span className="cap-field-d" id={`${gid}-d`}>{describe}</span>}
-    </div>
-  );
-}
-function Switch({ checked, onChange, children, label }: { checked: boolean; onChange: (v: boolean) => void; children?: ReactNode; label: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} className="cap-switch-row" onClick={() => onChange(!checked)}>
-      {children}<span className="cap-switch" aria-hidden="true"><i /></span>
+    <button type="button" className={cx('cap-ctl cap-captain', className)} aria-pressed={on} disabled={c.disabled}
+      onClick={() => { c.setCaptain(!on); c.say(on ? 'Captain off' : 'Captain on'); }}>
+      <Mark type="captain" />
+      <span>Captain</span>
     </button>
   );
-}
-
-/* ---------- Captain ---------- */
-const AUTONOMY: { v: Autonomy; label: string; d: string }[] = [
-  { v: 'ask', label: 'Ask me', d: 'Asks before every write' },
-  { v: 'risk', label: 'On risk', d: 'Asks only before deletes, deploys and spend' },
-  { v: 'full', label: 'Full send', d: 'Never asks; stops at the budget' },
-];
-const TYPES = ['review', 'tests', 'build', 'research', 'security', 'docs', 'design', 'ship'];
-const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const nlab = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
-
-export interface CaptainProps {
-  className?: string;
-  sizes?: number[];
-  budgets?: number[];
-  /** Agent types offered as switches. */
-  types?: string[];
-}
-
-/** The Captain control: lead with a Captain or one agent, the swarm size, autonomy, budget and agent types. */
-export function Captain({ className, sizes = [6, 12, 24, 200, 1000], budgets = [1, 2, 5], types = TYPES }: CaptainProps) {
-  const c = useComposerContext();
-  const s = c.captain ?? DEFAULT_CAPTAIN;
-  // in a custom layout with no captain passed, the settings shown are the ones that get sent
-  useEffect(() => { if (!c.captain) c.setCaptain(DEFAULT_CAPTAIN); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const pop = usePopover();
-  const id = useId();
-  const set = (patch: Partial<CaptainSettings>) => c.setCaptain({ ...s, ...patch });
-  useEffect(() => { if (pop.open) (pop.panel.current?.querySelector('[tabindex="0"],button') as HTMLElement | null)?.focus(); }, [pop.open]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className={cx('cap-anchor', className)}>
-      <button ref={pop.btn} type="button" className="cap-ctl" aria-haspopup="dialog" aria-expanded={pop.open} aria-controls={pop.open ? `${id}-dlg` : undefined}
-        aria-label={s.enabled ? `Captain, swarm of ${s.size}` : 'One agent'} onClick={() => pop.setOpen(!pop.open)}>
-        <Mark type="captain" />
-        <span>{s.enabled ? 'Captain' : 'One agent'}</span>
-        {s.enabled && <span className="cap-ctl-d cap-num">×{nlab(s.size)}</span>}
-        <Icon d={I.chev} size={12} />
-      </button>
-      {pop.open && (
-        <div ref={pop.panel} id={`${id}-dlg`} className="cap-pop cap-dialog" role="dialog" aria-label="Captain"
-          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.close(); } }}>
-          <Radios label="Lead" options={[{ v: 'on', label: 'Captain' }, { v: 'off', label: 'One agent' }]} value={s.enabled ? 'on' : 'off'} onChange={v => set({ enabled: v === 'on' })} />
-          {s.enabled && <>
-            <Radios label="Swarm" options={sizes.map(n => ({ v: n, label: nlab(n) }))} value={s.size} onChange={v => set({ size: v })} />
-            <Radios label="Autonomy" options={AUTONOMY.map(a => ({ v: a.v, label: a.label }))} value={s.autonomy} onChange={v => set({ autonomy: v })}
-              describe={AUTONOMY.find(a => a.v === s.autonomy)?.d} />
-            <Radios label="Budget" options={budgets.map(b => ({ v: b, label: `$${b}` }))} value={s.budget} onChange={v => set({ budget: v })}
-              describe={`Stops and asks at $${s.budget}`} />
-            <div className="cap-field cap-field-col" role="group" aria-label="Agents it may use">
-              <span className="cap-field-l" aria-hidden="true">Agents it may use</span>
-              <div className="cap-types">
-                {types.map(t => (
-                  <Switch key={t} label={cap1(t)} checked={s.types.includes(t)}
-                    onChange={on => set({ types: on ? s.types.concat(t) : s.types.filter(x => x !== t) })}>
-                    <Mark type={t} /><span>{cap1(t)}</span>
-                  </Switch>
-                ))}
-              </div>
-            </div>
-          </>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ---------- Meter ---------- */
-/** Tokens and spend so far; warns at 80% of the Captain's budget. */
-export function Meter({ usage, className }: { usage?: Usage; className?: string }) {
-  const c = useComposerContext();
-  if (!usage || (usage.tokens == null && usage.usd == null)) return null;
-  const budget = c.captain?.enabled ? c.captain.budget : undefined, usd = usage.usd ?? 0;
-  const state = budget ? (usd >= budget ? 'over' : usd >= budget * .8 ? 'warn' : undefined) : undefined;
-  const tok = usage.tokens == null ? '' : usage.tokens >= 1000 ? `${(usage.tokens / 1000).toFixed(usage.tokens >= 1e5 ? 0 : 1)}k` : String(usage.tokens);
-  return (
-    <span className={cx('cap-meter cap-num', className)} data-state={state} role="status" aria-label={`${usage.tokens ?? 0} tokens, $${usd.toFixed(2)}${budget ? ` of $${budget}` : ''}`}>
-      {tok && <span className="cap-meter-t">{tok}</span>}
-      {usage.usd != null && <span>${usd.toFixed(2)}{budget ? <span className="cap-meter-b">/${budget}</span> : null}</span>}
-    </span>
-  );
-}
-
-/* ---------- Status ---------- */
-/** "Working 0:12" while a turn runs. Visual only; the Root's live region does the announcing. */
-export interface StatusProps {
-  className?: string;
-  /** What the timer says. Default "Working". */
-  label?: string;
-  /** Shown while the turn waits for its first token (status `submitted`), such as a loader. */
-  thinking?: ReactNode;
-}
-
-/** How long the turn has run, as plain type. While it waits for the first token, `thinking` shows instead. */
-export function Status({ className, label, thinking }: StatusProps) {
-  const c = useComposerContext();
-  const [t0, setT0] = useState<number | null>(null), [now, setNow] = useState(0);
-  useEffect(() => {
-    if (!c.busy) { setT0(null); return; }
-    const s = Date.now(); setT0(s); setNow(s);
-    const h = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(h);
-  }, [c.busy]);
-  if (!c.busy || t0 == null) return null;
-  if (thinking && c.status === 'submitted') return <span className={cx('cap-status cap-thinking', className)} aria-hidden="true">{thinking}</span>;
-  const sec = Math.floor((now - t0) / 1000);
-  return <span className={cx('cap-status', className)} aria-hidden="true">{label ?? 'Working'} <span className="cap-num">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span></span>;
 }
 
 /* ---------- Queue ---------- */
@@ -490,21 +358,16 @@ export function Queue({ className }: { className?: string }) {
 
 export interface CaptainComposerProps extends RootProps {
   placeholder?: string;
-  usage?: Usage;
-  /** Shown in the footer band, such as the repo and branch. */
-  footer?: ReactNode;
-  /** Hide the Captain control. */
+  /** Hide the Captain toggle. */
   noCaptain?: boolean;
-  /** Shown while a turn waits for its first token, such as a loader from captain-loaders. */
-  thinking?: ReactNode;
 }
 
-/** Every part in the default layout. Use the parts directly when you want a different one. */
+/** The field, attach, the model, the Captain and send. Use the parts directly when you want a different layout. */
 export const CaptainComposer = /* @__PURE__ */ forwardRef<HTMLDivElement, CaptainComposerProps>(function CaptainComposer(
-  { placeholder = 'Describe the task, @ to mention, / for skills', usage, footer, noCaptain, thinking, brands = BRANDS, ...root }, ref,
+  { placeholder, noCaptain, brands = BRANDS, ...root }, ref,
 ) {
-  // the Captain control shows DEFAULT_CAPTAIN when nothing is passed, so the state starts there too
-  const defaultCaptain = root.defaultCaptain ?? (noCaptain || root.captain ? undefined : DEFAULT_CAPTAIN);
+  // the toggle starts on when nothing is passed, so the state starts there too
+  const defaultCaptain = root.defaultCaptain ?? (noCaptain || root.captain !== undefined ? undefined : true);
   return (
     <Root ref={ref} {...root} brands={brands} defaultCaptain={defaultCaptain}>
       <Attachments />
@@ -514,15 +377,12 @@ export const CaptainComposer = /* @__PURE__ */ forwardRef<HTMLDivElement, Captai
         <AttachButton />
         <ModelPicker />
         {!noCaptain && <Captain />}
-        <Meter usage={usage} />
-        <Status thinking={thinking} />
         <Spacer />
         <Send />
       </Toolbar>
-      {footer && <Footer>{footer}</Footer>}
     </Root>
   );
 });
 
 /** The parts, as one namespace: `<Composer.Root>`, `<Composer.Input>`... */
-export const Composer = { Root, Input, Menu, Toolbar, Spacer, Footer, Send, AttachButton, Attachments, ModelPicker, Captain, Meter, Status, Queue };
+export const Composer = { Root, Input, Menu, Toolbar, Spacer, Send, AttachButton, Attachments, ModelPicker, Captain, Queue };

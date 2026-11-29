@@ -1,7 +1,7 @@
 {
   "name": "composer-kit",
-  "version": "0.5.0",
-  "description": "The input box for agent apps: a composer, the thread above it, and a Captain that runs a swarm. One JS file, one CSS file, no dependencies.",
+  "version": "1.0.0",
+  "description": "The input box for agent apps: the field, attach, the model, a Captain switch and send, plus the thread above it. One JS file, one CSS file, no dependencies.",
   "license": "MIT",
   "homepage": "https://jawadjalal.com/composer",
   "repository": { "type": "git", "url": "git+https://github.com/jawadjalal/composer.git" },
