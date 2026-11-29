@@ -86,14 +86,17 @@ for (let i = 0; i < 300 && !(await page.evaluate(() => !!window.__ready)); i++) 
 }
 await page.evaluate(() => { for (let i = 0; i < 4; i++) window.__step(33); });
 await page.evaluate(() => { window.__film().catch((e) => { console.error('FILM ' + e.message + ' ' + e.stack); window.__done = true; }); });
+// the director can set window.__rec = false to run without shooting (the payoff take skips to the swarm this way)
 let f = 0, hold = -1;
-for (; f < N; f++) {
-  await page.evaluate((ms) => window.__step(ms), dt);
+for (let steps = 0; f < N && steps < N * 4; steps++) {
+  const rec = await page.evaluate((ms) => { window.__step(ms); return window.__rec !== false; }, dt);
   // let React's scheduler (a real MessageChannel) commit before the shot
   await new Promise((r) => setTimeout(r, 12));
+  if (!rec) continue;
   await page.screenshot({ path: `${dir}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 94 });
-  if (hold < 0 && (await page.evaluate(() => !!window.__done))) hold = 3;
-  if (hold >= 0 && hold-- === 0) { f++; break; }
+  f++;
+  if (hold < 0 && (await page.evaluate(() => !!window.__done))) hold = 2;
+  if (hold >= 0 && hold-- === 0) break;
   if (f % 90 === 0) console.log('frame', f, '/', N);
 }
 writeFileSync(`${dir}/frames.txt`, String(f));
