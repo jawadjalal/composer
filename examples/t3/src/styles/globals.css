@@ -19,7 +19,7 @@
   font-family: var(--captain-font);
 }
 .captain-top { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; font-size: 14px; }
-.captain-top b { font-weight: 500; }
+.captain-top h1 { font-size: 14px; font-weight: 500; }
 .captain-mode { margin-inline-start: auto; color: var(--captain-ink-2); font-size: 12px; }
 .captain-thread { min-height: 0; }
 .captain-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; }

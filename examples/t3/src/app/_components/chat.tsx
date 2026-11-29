@@ -39,7 +39,7 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
     <div className="captain-page">
       <header className="captain-top">
         <CaptainMark s={20} />
-        <b>Captain</b>
+        <h1>Captain</h1>
         <span className="captain-mode">{live ? "DeepSeek on Morph, live" : "Replaying a recorded Morph run. Set MORPH_API_KEY to go live."}</span>
       </header>
 
@@ -60,7 +60,7 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
         />
       </main>
 
-      <div className="captain-dock">
+      <section className="captain-dock" aria-label="Ask the Captain">
         <CaptainComposer
           {...fromChat(chat)}
           value={draft}
@@ -75,7 +75,7 @@ export function Chat({ live, example }: { live: boolean; example: string }) {
           thinking={<><Thinking size={18} label="Thinking" />Thinking</>}
           footer={chat.error ? <span className="captain-error">The reply failed: {chat.error.message}</span> : "examples/t3 · main"}
         />
-      </div>
+      </section>
     </div>
   );
 }

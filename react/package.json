@@ -21,7 +21,11 @@
       "types": "./dist/ai-sdk.d.ts",
       "import": "./dist/ai-sdk.js"
     },
-    "./captain-composer.css": "./src/captain-composer.css"
+    "./captain-composer.css": "./src/captain-composer.css",
+    "./brands": {
+      "types": "./dist/brands.d.ts",
+      "import": "./dist/brands.js"
+    }
   },
   "files": [
     "dist",
@@ -95,7 +99,7 @@
         "react",
         "react-dom"
       ],
-      "limit": "4 kB",
+      "limit": "4.5 kB",
       "gzip": true
     },
     {

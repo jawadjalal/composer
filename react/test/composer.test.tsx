@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useState } from 'react';
 import { renderToString } from 'react-dom/server';
+import { claude } from '../src/captain-composer-brands';
 import { describe, expect, it, vi } from 'vitest';
-import { CaptainComposer, Composer, brands, fromChat, type ComposerMessage, type ComposerStatus, type RootProps } from '../src';
+import { CaptainComposer, Composer, fromChat, type ComposerMessage, type ComposerStatus, type RootProps } from '../src';
 
 const MODELS = [
   { id: 'opus', label: 'Opus 5.5', description: 'medium' },
@@ -242,7 +243,7 @@ describe('the model picker', () => {
     const models = [{ id: 'o', label: 'Opus 5.5' }];
     const { container, rerender } = render(<Composer.Root models={models}><Composer.ModelPicker /></Composer.Root>);
     expect(container.querySelector('.cap-brand')).toBeNull();
-    rerender(<Composer.Root models={models} brands={[brands.claude]}><Composer.ModelPicker /></Composer.Root>);
+    rerender(<Composer.Root models={models} brands={[claude]}><Composer.ModelPicker /></Composer.Root>);
     expect(container.querySelector('.cap-brand')).not.toBeNull();
   });
 });
