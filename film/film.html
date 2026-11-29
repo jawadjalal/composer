@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap">
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F6F7F9; }
-  #stage { position: absolute; left: 0; top: 0; width: 600px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  #stage { position: absolute; left: 0; top: 0; width: 600px; height: 1080px; transform-origin: 0 0; }
   /* the app at 600px: narrow enough that every block fills the frame at a 2-3.5x crop, wide enough to stay on its desktop rules */
   #app { display: block; width: 600px; height: 1080px; border: 0; }
   #cur { position: absolute; left: 0; top: 0; width: 44px; height: 44px; pointer-events: none; opacity: 0; z-index: 5; transform-origin: 5px 4px; }
@@ -23,7 +23,8 @@
 // The director (v2 rules, FILM-BAR.md): every shot is a locked camera on one subject that fills most of the frame, and
 // every cut lands on a 2 s beat. It runs under the recorder's frame clock (film/rec.mjs). The app in the iframe is the
 // real T3 example; /api/chat is replayed from film/sse.json at the speed it streamed.
-// It opens on the composer at rest, alone in the frame, and ends on the install command.
+// It opens on the composer filling the frame: the last word, send, and the same box turns to Stop inside 1.5 s.
+// It ends on the install command, held two beats.
 const W = 1920, H = 1080, BEAT = 2000;
 const stage = document.getElementById('stage'), frame = document.getElementById('app');
 const cur = document.getElementById('cur'), card = document.getElementById('card');
@@ -108,43 +109,50 @@ async function until(fn, max = 40000) { const t0 = performance.now(); while (!fn
 const composer = () => q('.cap-composer');
 
 /* ---------- the story ---------- */
+// composer shots load the app at 380px, a phone, so the composer alone fills 60% or more of the frame height;
+// the plan and the swarm go back to 600px, where every block keeps its desktop rules
+function setWidth(px) { stage.style.width = px + 'px'; frame.style.width = px + 'px'; }
+const LINE = 24;
+// frame the composer as it will be once it holds `lines` more lines, so it grows into the shot instead of out of it
+function onComposer(extra = 0) { const r = union(composer()); shot({ ...r, y: r.y - extra * LINE }, { maxW: 1880, fill: 0.9, max: 8 }); }
 async function story() {
-  T0 = performance.now();
-  const rest = () => shot(union(composer()), { maxW: 1840, fill: 0.9 });
-  // framed for the composer at its final three lines, so it grows into the shot instead of out of it
-  const C1 = () => { const r = union(composer()); shot({ ...r, y: Math.min(r.y, r.b - 196) }, { maxW: 1960, fill: 0.9 }); };
-  // 0 s: the composer at rest, alone, filling the frame
-  rest();
-  await beat();
-  // the task goes in
-  C1();
-  await type('Add passkeys to sign-in.\n', 26);
-  await type('Keep passwords as a fallback.\n', 26);
-  await type('Have ', 26);
-  await type('@sec', 12);
+  // off camera: the task is typed, with @security picked from the menu, all but its last word
+  window.__rec = false;
+  setWidth(380);
+  await sleep(300);
+  await type('Add passkeys to sign-in.\n', 200);
+  await type('Keep passwords as a fallback.\n', 200);
+  await type('Have @sec', 200);
   await until(() => q('.cap-menu'));
-  await beat();
-  shot(union(composer(), q('.cap-menu')), { fill: 0.86 });
-  await sleep(800);
+  await sleep(200);
   key('Enter');
   await sleep(200);
-  await beat();
-  C1();
-  await type('review the session handling.', 26);
-  await sleep(300);
+  await type('review the session', 200);
+  await sleep(400);
+
+  // 0 s: the composer, almost ready. The last word, send, and the same box turns to Stop by 1.2 s
+  onComposer();
   const send = q('.cap-send');
-  park(send, -300, 120);
-  await show(true);
-  await click(send, 600);
-  hide();
+  park(send, -200, 120);
+  cur.style.opacity = '1';
+  await sleep(100); // the stage rasters at the new scale before the first frame
+  T0 = performance.now();
+  window.__rec = true;
+  await type(' handling.', 36);
+  await click(send, 300);
+  // the cursor leaves the box, so the arrow to stop crossfade is in plain view
+  await moveTo(() => ({ x: pos.x + 120, y: pos.y + 170 }), 200);
+  await show(false);
 
   // the plan, approved
   await until(() => q('.ct-blk.ct-plan'));
   await beat();
+  setWidth(600);
   shot(union(q('.ct-blk.ct-plan')), { fill: 0.9 });
   const approve = await until(byText('button', /Approve and start/));
   park(approve, 520, 140);
-  await sleep(500);
+  // off this shot, while the plan waits on you, a second thought goes into the composer
+  await type('Also add recovery codes, and keep the magic link sign-in.', 200);
   await show(true);
   await click(approve, 700);
   hide();
@@ -156,13 +164,20 @@ async function story() {
   shot(union(sw), { fill: 0.9 });
   await beat();
 
-  // back on the composer while the agents still work: Add to the task, and Stop
-  rest();
+  // back on the composer, still working: the second thought, and Stop
+  // off camera for two frames: the app narrows and the field measures its height again (the same value is no change to React)
+  window.__rec = false;
+  setWidth(380);
+  const v = field().value;
+  setValue(field(), v.slice(0, -1));
+  setValue(field(), v);
+  await sleep(66);
+  onComposer();
+  window.__rec = true;
   const stop = await until(() => q('.cap-send[data-mode="stop"]'));
-  park(stop, -360, 110);
-  await sleep(250);
+  park(stop, -260, 130);
   await show(true);
-  await click(stop, 600);
+  await click(stop, 380);
   await sleep(300);
   hide();
   await beat();
