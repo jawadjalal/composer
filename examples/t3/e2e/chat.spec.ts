@@ -9,7 +9,7 @@ test("the Captain family: compose, plan, approve, swarm, tests, reply", async ({
   const field = page.getByRole("textbox", { name: "Message" });
   await expect(field).toBeVisible();
 
-  await field.fill("Add passkeys to sign-in. Keep passwords as a fallback.");
+  await field.fill("Add passkeys to sign-in. Keep passwords as a fallback, and have @security review the session handling.");
   const sent = Date.now();
   await field.press("Enter");
 
