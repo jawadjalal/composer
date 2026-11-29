@@ -32,13 +32,19 @@ export function useComposerContext(): ComposerApi {
 }
 
 /* ---------- small pieces ---------- */
+// Enter sends without animation: the send box takes its new state in one frame, then transitions come back
+function instant(from: HTMLElement) {
+  const b = from.closest('.cap-composer')?.querySelector<HTMLElement>('.cap-send');
+  if (!b) return;
+  b.setAttribute('data-instant', '');
+  requestAnimationFrame(() => requestAnimationFrame(() => b.removeAttribute('data-instant')));
+}
+
 function Icon({ d, size = 14 }: { d: string; size?: number }) {
   return <svg className="cap-icon" viewBox="0 0 16 16" width={size} height={size} aria-hidden="true"><path d={d} /></svg>;
 }
 const I = {
   plus: 'M7.25 2h1.5v5.25H14v1.5H8.75V14h-1.5V8.75H2v-1.5h5.25z',
-  up: 'M8 2.5l4.6 4.6-1.06 1.06-2.79-2.79V13.5h-1.5V5.37L4.46 8.16 3.4 7.1z',
-  stop: 'M4 4h8v8H4z',
   chev: 'M4.2 6l3.8 3.8L11.8 6l1 1L8 11.8 3.2 7z',
   x: 'M4.3 3.2L8 6.9l3.7-3.7 1.1 1.1L9.1 8l3.7 3.7-1.1 1.1L8 9.1l-3.7 3.7-1.1-1.1L6.9 8 3.2 4.3z',
   file: 'M4 1.5h5.2L12.5 4.8V14.5H4zM8.5 2.5V5.5h3',
@@ -157,7 +163,7 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
       <textarea {...p} ref={setRefs} className={cx('cap-input', className)}
         placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : ask}
         aria-label={rest['aria-label'] ?? 'Message'} {...rest}
-        onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
+        onKeyDown={chain(onKeyDown, e => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) instant(e.currentTarget); p.onKeyDown(e); })} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
         onScroll={both(onScroll, sync)} />
       <Menu />
     </div>
@@ -221,14 +227,15 @@ export const Toolbar = /* @__PURE__ */ forwardRef<HTMLDivElement, HTMLAttributes
 export function Spacer() { return <span className="cap-spacer" aria-hidden="true" />; }
 
 /* ---------- Send ---------- */
-/** Send; becomes Stop (a square) while a turn runs. */
+/** Send; the same box becomes Stop (a square) while a turn runs. */
 export const Send = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getSendProps();
   return (
     <button ref={ref} {...p} className={cx('cap-send', className)} data-mode={c.sendMode} title={p['aria-label']} {...rest}
       onClick={chain(onClick, () => { p.onClick(); c.focus(); })}>
-      <span key={c.sent} className={cx('cap-send-i', c.sent > 0 && c.sendMode !== 'stop' && 'is-sent')}><Icon d={c.sendMode === 'stop' ? I.stop : I.up} size={c.sendMode === 'stop' ? 12 : 15} /></span>
+      <svg className="cap-send-g cap-send-up" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 11.5V2.9M3.4 6.5 7 2.9l3.6 3.6" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <svg className="cap-send-g cap-send-stop" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" fill="currentColor" /></svg>
     </button>
   );
 });

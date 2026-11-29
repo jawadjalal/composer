@@ -82,12 +82,26 @@ describe('sending', () => {
     await user.type(screen.getByRole('textbox'), '!');
     expect(screen.getByTestId('mirror')).toHaveTextContent('preset!');
   });
-  it('disables the send button until there is something to send', async () => {
-    const { user, input } = setup();
+  it('keeps one send box: quiet and aria-disabled until there is something to send', async () => {
+    const { user, input, onSubmit } = setup();
     const send = screen.getByRole('button', { name: 'Send' });
-    expect(send).toBeDisabled();
-    await user.type(input, 'x');
+    expect(send).toHaveAttribute('aria-disabled', 'true');
     expect(send).toBeEnabled();
+    await user.click(send);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.type(input, 'x');
+    expect(send).not.toHaveAttribute('aria-disabled');
+    expect(send.querySelectorAll('svg')).toHaveLength(2);
+  });
+  it('sends on Enter without animating the send box', async () => {
+    const { user, input } = setup();
+    await user.type(input, 'x');
+    const send = screen.getByRole('button', { name: 'Send' });
+    let seen = false;
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => { seen = send.hasAttribute('data-instant'); return 0; });
+    await user.type(input, '{Enter}');
+    spy.mockRestore();
+    expect(seen).toBe(true);
   });
 });
 
@@ -275,9 +289,9 @@ describe('the Captain', () => {
     const toggle = screen.getByRole('button', { name: 'Captain' });
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(input).toHaveAttribute('placeholder', 'Ask the Captain');
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
     await user.type(input, 'x');
-    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Send' })).not.toHaveAttribute('aria-disabled');
     await user.clear(input);
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(toggle);
