@@ -28,10 +28,13 @@ jobs:
         run: npx vitest run --reporter=default --reporter=json --outputFile=vitest-results.json
       - run: npm run build
       - name: Bundle size budget
+        if: ${{ !cancelled() }}
         run: npx size-limit --json > size.json; cat size.json; npx size-limit
       - name: Install Chromium
+        if: ${{ !cancelled() }}
         run: npx playwright install --with-deps chromium
       - name: End-to-end tests (Playwright, axe with contrast)
+        if: ${{ !cancelled() }}
         run: npx playwright test
       - name: Summary
         if: always()

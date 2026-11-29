@@ -80,6 +80,18 @@ test('right to left: arrow keys follow reading direction in radio groups', async
   await expect(page.getByRole('radio', { name: '24' })).toBeChecked();
 });
 
+test('controls keep their padding and the send button its ink block', async ({ page }) => {
+  await page.goto('/');
+  await field(page).fill('x');
+  const st = await page.evaluate(() => {
+    const ctl = document.querySelector('.cap-ctl:not(.cap-icon-btn)') as HTMLElement;
+    const send = document.querySelector('.cap-send') as HTMLElement;
+    return { pad: getComputedStyle(ctl).paddingLeft, bg: getComputedStyle(send).backgroundColor };
+  });
+  expect(st.pad).toBe('9px');
+  expect(st.bg).not.toBe('rgba(0, 0, 0, 0)');
+});
+
 for (const w of [360, 768, 1440]) {
   test(`fits at ${w}px with no horizontal scroll`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 800 });

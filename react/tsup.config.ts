@@ -1,7 +1,9 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // separate entries so `@captain/composer/core` ships without the styled parts
+  entry: { index: 'src/index.ts', core: 'src/captain-composer-core.ts', 'ai-sdk': 'src/captain-composer-ai-sdk.ts' },
+  splitting: true,
   format: ['esm'],
   dts: true,
   minify: true,

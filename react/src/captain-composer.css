@@ -25,7 +25,8 @@
 }
 .cap-composer *, .cap-composer *::before, .cap-composer *::after { box-sizing: border-box; }
 .cap-composer :focus { outline: none; }
-.cap-composer button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+/* :where keeps this reset at element specificity, so every .cap-* rule below wins over it */
+:where(.cap-composer) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 .cap-composer[data-disabled] .cap-well { opacity: .6; }
 .cap-icon { display: block; fill: currentColor; flex: none; }
 .cap-num { font-variant-numeric: tabular-nums; }

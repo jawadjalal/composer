@@ -324,6 +324,8 @@ export interface CaptainProps {
 export function Captain({ className, sizes = [6, 12, 24, 200, 1000], budgets = [1, 2, 5], types = TYPES }: CaptainProps) {
   const c = useComposerContext();
   const s = c.captain ?? DEFAULT_CAPTAIN;
+  // in a custom layout with no captain passed, the settings shown are the ones that get sent
+  useEffect(() => { if (!c.captain) c.setCaptain(DEFAULT_CAPTAIN); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pop = usePopover();
   const id = useId();
   const set = (patch: Partial<CaptainSettings>) => c.setCaptain({ ...s, ...patch });
@@ -431,8 +433,10 @@ export interface CaptainComposerProps extends RootProps {
 export const CaptainComposer = forwardRef<HTMLDivElement, CaptainComposerProps>(function CaptainComposer(
   { placeholder = 'Describe the task, @ to mention, / for skills', usage, footer, noCaptain, ...root }, ref,
 ) {
+  // the Captain control shows DEFAULT_CAPTAIN when nothing is passed, so the state starts there too
+  const defaultCaptain = root.defaultCaptain ?? (noCaptain || root.captain ? undefined : DEFAULT_CAPTAIN);
   return (
-    <Root ref={ref} {...root}>
+    <Root ref={ref} {...root} defaultCaptain={defaultCaptain}>
       <Attachments />
       <Queue />
       <Input placeholder={placeholder} />

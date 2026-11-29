@@ -34,6 +34,23 @@ async function noViolations(node: Element) {
 }
 
 describe('sending', () => {
+  it('sends the Captain settings it shows when none are passed', async () => {
+    const onSubmit = vi.fn<(m: ComposerMessage) => void>();
+    const user = userEvent.setup();
+    render(<CaptainComposer models={MODELS} onSubmit={onSubmit} />);
+    expect(screen.getByRole('button', { name: /Captain, swarm of 12/ })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'go{Enter}');
+    expect(onSubmit.mock.calls[0]![0].captain).toMatchObject({ enabled: true, size: 12 });
+  });
+
+  it('sends no Captain settings when the control is hidden', async () => {
+    const onSubmit = vi.fn<(m: ComposerMessage) => void>();
+    const user = userEvent.setup();
+    render(<CaptainComposer models={MODELS} onSubmit={onSubmit} noCaptain />);
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'go{Enter}');
+    expect(onSubmit.mock.calls[0]![0].captain).toBeUndefined();
+  });
+
   it('sends on Enter with the text, model and Captain settings', async () => {
     const { user, input, onSubmit } = setup();
     await user.type(input, 'Ship dark mode{Enter}');
