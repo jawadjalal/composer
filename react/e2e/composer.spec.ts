@@ -70,6 +70,10 @@ for (const [name, url] of [['light', '/'], ['dark', '/?dark=1'], ['rtl', '/?rtl=
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Captain|One agent/ }).click();
     await axe(page, `${name} Captain panel`);
+    // every segment label sits on one line, inside its button
+    const wrapped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.cap-seg-b')]
+      .filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map(b => b.textContent));
+    expect(wrapped).toEqual([]);
     await page.screenshot({ path: `stills/${name}.png` });
   });
 }
