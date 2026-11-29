@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Captain composer film</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap">
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F6F7F9; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  #app { display: block; width: 1920px; height: 1080px; border: 0; }
+  #cur { position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; opacity: 0; z-index: 5; transform-origin: 4px 3px; }
+  #card { position: absolute; inset: 0; display: grid; place-items: center; background: #F6F7F9; opacity: 0; z-index: 6;
+    font: 500 72px/1 'Instrument Sans', system-ui, sans-serif; letter-spacing: -0.025em; color: #111214; }
+</style>
+</head>
+<body>
+<div id="stage"><iframe id="app" src="/" title="The Captain on create-t3-app"></iframe></div>
+<svg id="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5 4 19.2l4.6-4.3 2.9 6.6 2.9-1.3-2.9-6.5 6.3-.2z" fill="#111214" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<div id="card">jawadjalal.com/composer</div>
+<script>
+// The director. Runs under the recorder's frame clock (film/rec.mjs), so setTimeout, rAF and every CSS animation are
+// stepped one frame at a time. The app in the iframe is the real T3 example; its /api/chat responses are replayed from
+// film/sse.json, recorded from the same app in real time.
+const W = 1920, H = 1080;
+const stage = document.getElementById('stage'), frame = document.getElementById('app');
+const cur = document.getElementById('cur'), card = document.getElementById('card');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+let d, w;
+
+/* ---------- camera: a critically damped spring toward a target that can follow an element ---------- */
+const cam = { fx: W / 2, fy: H / 2, s: 1, vx: 0, vy: 0, vs: 0 };
+let target = () => ({ fx: W / 2, fy: H / 2, s: 1 }), omega = 3.2;
+function rectOf(el) { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+function look(fn, stiffness = 3.2) { target = typeof fn === 'function' ? fn : () => fn; omega = stiffness; }
+function onEl(sel, s, dx = 0, dy = 0) {
+  return () => {
+    const el = typeof sel === 'function' ? sel() : d.querySelector(sel);
+    if (!el) return null;
+    const r = rectOf(el);
+    return { fx: r.x + r.w / 2 + dx, fy: r.y + r.h / 2 + dy, s };
+  };
+}
+function place() {
+  const s = cam.s;
+  // no clamp: the page ground matches the body, so the composer can sit dead centre even though it docks at the bottom
+  const tx = W / 2 - cam.fx * s, ty = H / 2 - cam.fy * s;
+  stage.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  cam.tx = tx; cam.ty = ty;
+}
+let last = 0;
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0.033); last = now;
+  const t = target();
+  if (t) for (const [k, v] of [['fx', 'vx'], ['fy', 'vy'], ['s', 'vs']]) {
+    const x = cam[k], to = t[k];
+    cam[v] += (omega * omega * (to - x) - 2 * omega * cam[v]) * dt;
+    cam[k] = x + cam[v] * dt;
+  }
+  place();
+  requestAnimationFrame(tick);
+}
+const toScreen = (x, y) => ({ x: x * cam.s + cam.tx, y: y * cam.s + cam.ty });
+
+/* ---------- the cursor: eased curves, settles before every click ---------- */
+const pos = { x: W * 0.62, y: H * 0.9 };
+function drawCur(p, press = 1) { cur.style.transform = `translate(${p.x - 4}px, ${p.y - 3}px) scale(${press})`; }
+async function show(on) { const from = +cur.style.opacity || 0, to = on ? 1 : 0; for (let i = 1; i <= 8; i++) { cur.style.opacity = String(from + (to - from) * i / 8); await sleep(33); } }
+async function moveTo(getPoint, ms = 700) {
+  const a = { ...pos }, t0 = performance.now();
+  for (;;) {
+    const p = getPoint(), u = Math.min(1, (performance.now() - t0) / ms), e = ease(u);
+    // a gentle arc, not a straight line
+    const mx = (a.x + p.x) / 2, my = Math.min(a.y, p.y) - Math.abs(p.x - a.x) * 0.08;
+    const q = { x: (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * mx + e * e * p.x, y: (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * my + e * e * p.y };
+    pos.x = q.x; pos.y = q.y; drawCur(pos);
+    if (u >= 1) break;
+    await sleep(33);
+  }
+  await sleep(180);
+}
+const centerOf = (el) => () => { const r = rectOf(el); return toScreen(r.x + r.w / 2, r.y + r.h / 2); };
+async function click(el) {
+  await moveTo(centerOf(el), 750);
+  for (const k of [0.92, 0.86, 0.9, 1]) { drawCur(pos, k); await sleep(33); }
+  el.click();
+  await sleep(120);
+}
+
+/* ---------- typing into the real composer ---------- */
+const field = () => d.querySelector('textarea.cap-input');
+function setValue(el, v) {
+  Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(el, v);
+  el.setSelectionRange(v.length, v.length);
+  el.dispatchEvent(new w.Event('input', { bubbles: true }));
+}
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+async function type(text, cps = 22) {
+  const el = field();
+  for (const ch of text) {
+    setValue(el, el.value + ch);
+    await sleep(1000 / cps * (0.6 + rand() * 0.8) + (ch === ' ' ? 20 : 0) + (/[.,]/.test(ch) ? 140 : 0));
+  }
+}
+function key(k) { field().dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
+const byText = (sel, re) => () => [...d.querySelectorAll(sel)].find((e) => re.test(e.textContent || ''));
+async function until(fn, max = 30000) { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > max) throw new Error('timeout'); await sleep(33); } return fn(); }
+
+/* ---------- the film ---------- */
+window.__film = async () => {
+  // 0 s: the hero, the composer alone at 2x, held still
+  look(onEl('.cap-composer', 2.05, 0, -6)); cam.s = 2.05; Object.assign(cam, target() ?? {}); place();
+  await sleep(2600);
+
+  // typing, with an @mention picked from the menu
+  await type('Add passkeys to sign-in. Keep passwords as a fallback, and have ');
+  await type('@sec', 12);
+  await until(() => d.querySelector('.cap-pop[role="listbox"], [role="listbox"]'));
+  look(onEl('.cap-composer', 1.85, 0, -70), 2.6);
+  await sleep(650);
+  key('Enter');
+  await sleep(420);
+  look(onEl('.cap-composer', 2.05, 0, -6), 2.6);
+  await type('review the session handling.');
+  await sleep(500);
+
+  // the Captain: a swarm of 24
+  const capBtn = d.querySelector('button[aria-haspopup="dialog"]');
+  look(onEl(() => capBtn, 1.9, 60, -150), 2.4);
+  await show(true);
+  await click(capBtn);
+  await sleep(1500);
+  await click(capBtn);
+  await sleep(250);
+
+  // send: the arrow lifts, the thinking loader runs until the first token
+  look(onEl('.cap-composer', 2.05, 160, -6), 2.4);
+  await moveTo(centerOf(d.querySelector('.cap-send')), 650);
+  await show(false);
+  key('Enter');
+  await sleep(900);
+
+  // the plan streams in as a transcript block
+  look(onEl('.ct-you', 1.85, 0, 160), 1.9);
+  await until(() => d.querySelector('.ct-blk.ct-plan'));
+  look(onEl('.ct-blk.ct-plan', 1.85), 1.7);
+  const approve = await until(byText('button', /Approve and start/));
+  await sleep(1700);
+  await show(true);
+  await click(approve);
+  await show(false);
+
+  // the swarm fans out and fills
+  await until(() => d.querySelector('.ct-blk.ct-swarm'));
+  look(onEl('.ct-blk.ct-swarm', 1.85), 1.6);
+  await until(() => d.querySelector('.ct-blk.ct-tests'), 40000);
+  await sleep(500);
+  look(onEl('.ct-blk.ct-tests', 2.0), 1.8);
+  // the reply
+  await until(() => !d.querySelector('.cap-send[data-mode="stop"]') && [...d.querySelectorAll('.ct-blk.ct-text')].some((e) => /94 tests/.test(e.textContent || '')), 40000);
+  await sleep(700);
+  look(onEl(() => [...d.querySelectorAll('.ct-blk.ct-text')].at(-1), 1.85, 0, 120), 1.5);
+  await sleep(2800);
+  // pull back to the whole family: the transcript above, the composer below
+  look(onEl('.captain-dock', 1.8, 0, -170), 1.3);
+  await sleep(2600);
+
+  // the end: the live URL, held
+  for (let i = 1; i <= 15; i++) { card.style.opacity = String(ease(i / 15)); await sleep(33); }
+  await sleep(2600);
+  window.__done = true;
+};
+
+frame.addEventListener('load', async () => {
+  d = frame.contentDocument; w = frame.contentWindow;
+  await until(() => field());
+  await (d.fonts ? d.fonts.ready : null);
+  drawCur(pos);
+  requestAnimationFrame(tick);
+  window.__ready = true;
+});
+</script>
+</body>
+</html>
