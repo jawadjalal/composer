@@ -1,6 +1,6 @@
 // composer-kit 0.5 types. MIT.
 export interface Item { id: string; label?: string; desc?: string; meta?: string; avatar?: string; icon?: string }
-export type Mark = 'eye' | 'nib' | 'flask' | 'bolt' | 'lens' | 'shield' | 'leaf' | 'cube';
+export type Mark = 'eye' | 'nib' | 'flask' | 'bolt' | 'lens' | 'shield' | 'leaf' | 'cube' | 'captain';
 export interface Agent extends Item { status?: 'running' | 'idle'; glyph?: Mark; color?: string }
 export interface Skill { id: string; desc?: string; /** Shown in mono at the row's end, e.g. '⌘⇧R'. */ shortcut?: string }
 export type Mode = 'send' | 'queue' | 'steer' | 'notify';
