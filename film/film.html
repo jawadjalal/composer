@@ -109,16 +109,16 @@ async function until(fn, max = 40000) { const t0 = performance.now(); while (!fn
 const composer = () => q('.cap-composer');
 
 /* ---------- the story ---------- */
-// composer shots load the app at 360px, a phone, so the composer alone fills 60% or more of the frame height;
+// composer shots load the app at 380px, a phone, so the composer alone fills 60% or more of the frame height;
 // the plan and the swarm go back to 600px, where every block keeps its desktop rules
 function setWidth(px) { stage.style.width = px + 'px'; frame.style.width = px + 'px'; }
 const LINE = 24;
 // frame the composer as it will be once it holds `lines` more lines, so it grows into the shot instead of out of it
-function onComposer(extra = 0) { const r = union(composer()); shot({ ...r, y: r.y - extra * LINE }, { maxW: 1840, fill: 0.9, max: 8 }); }
+function onComposer(extra = 0) { const r = union(composer()); shot({ ...r, y: r.y - extra * LINE }, { maxW: 1880, fill: 0.9, max: 8 }); }
 async function story() {
   // off camera: the task is typed, with @security picked from the menu, all but its last word
   window.__rec = false;
-  setWidth(360);
+  setWidth(380);
   await sleep(300);
   await type('Add passkeys to sign-in.\n', 200);
   await type('Keep passwords as a fallback.\n', 200);
@@ -139,7 +139,8 @@ async function story() {
   window.__rec = true;
   await type(' handling.', 30);
   await click(send, 380);
-  await sleep(500);
+  // the cursor leaves the box, so the arrow to stop crossfade is in plain view
+  await moveTo(() => ({ x: pos.x + 120, y: pos.y + 170 }), 260);
   await show(false);
 
   // the plan, approved
@@ -165,7 +166,7 @@ async function story() {
   // back on the composer, still working: the second thought, and Stop
   // off camera for two frames: the app narrows and the field measures its height again (the same value is no change to React)
   window.__rec = false;
-  setWidth(360);
+  setWidth(380);
   const v = field().value;
   setValue(field(), v.slice(0, -1));
   setValue(field(), v);
