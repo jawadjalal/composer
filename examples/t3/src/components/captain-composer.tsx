@@ -133,6 +133,9 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
     if (typeof ref === 'function') ref(node); else if (ref) ref.current = node;
   };
   const busyText = c.busy ? 'Add to the task' : undefined;
+  // the empty field says who gets it: the Captain, or with it off, the model you picked
+  const cur = c.models.find(m => m.id === c.model) ?? c.models[0];
+  const ask = placeholder ?? (c.captain ? 'Ask the Captain' : cur ? `Ask ${cur.label}` : 'Message');
   const hl = useRef<HTMLDivElement>(null);
   const spans = mentionRanges(c.value, c.mentions);
   const sync = () => { if (hl.current && el.current) hl.current.scrollTop = el.current.scrollTop; };
@@ -152,7 +155,7 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
         </div>
       )}
       <textarea {...p} ref={setRefs} className={cx('cap-input', className)}
-        placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : placeholder}
+        placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : ask}
         aria-label={rest['aria-label'] ?? 'Message'} {...rest}
         onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
         onScroll={both(onScroll, sync)} />
@@ -361,7 +364,7 @@ export interface CaptainComposerProps extends RootProps {
 
 /** The field, attach, the model, the Captain and send. Use the parts directly when you want a different layout. */
 export const CaptainComposer = /* @__PURE__ */ forwardRef<HTMLDivElement, CaptainComposerProps>(function CaptainComposer(
-  { placeholder = 'Ask the Captain', noCaptain, brands = BRANDS, ...root }, ref,
+  { placeholder, noCaptain, brands = BRANDS, ...root }, ref,
 ) {
   // the toggle starts on when nothing is passed, so the state starts there too
   const defaultCaptain = root.defaultCaptain ?? (noCaptain || root.captain !== undefined ? undefined : true);

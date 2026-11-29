@@ -165,7 +165,7 @@
 
   /* ---------- defaults: the field, attach, the model, the Captain, send ---------- */
   const DEFAULTS = {
-    look: { theme: 'light', accent: '#2E5BFF', placeholder: 'Ask the Captain', width: 720, radius: 12 },
+    look: { theme: 'light', accent: '#2E5BFF', width: 720, radius: 12 },
     triggers: { mention: '@', skill: '/' },
     mentions: {
       files: [{ id: 'src/Field.tsx', label: 'Field.tsx', desc: 'src' }, { id: 'README.md', label: 'README.md' }],
@@ -790,7 +790,8 @@
     const canSend = () => !S.disabled && !S.limitUntil;
     // a refused send shakes once, the way a locked door answers
     function nudge() { tween(320, t => { send.style.transform = `translateX(${Math.sin(t * Math.PI * 5) * 3 * (1 - t)}px)`; }, ease.lin, () => { send.style.transform = ''; }); }
-    function placeholder() { field.dataset.ph = S.running ? 'Add to the task' : (C.look.placeholder || ''); }
+    // the empty field says who gets it: the Captain, or with it off, the model you picked
+    function placeholder() { field.dataset.ph = S.running ? 'Add to the task' : C.look.placeholder || (S.cap ? 'Ask the Captain' : C.model ? 'Ask ' + modelLabel() : 'Message'); }
 
     /* ---------- queued messages: follow-ups wait in a stack you can edit, reorder, send now or drop ---------- */
     function enqueue(p, why) {
@@ -880,7 +881,7 @@
     }
     function setModel(id) {
       S.model = id; const b = ck.querySelector('[data-k="model"]'); if (!b) return;
-      roll(b, modelLabel());
+      roll(b, modelLabel()); placeholder();
       const o = C.model.options.find(x => x.id === id); swapIcon(b, providerMark(o));
       emit('change', payload());
     }
@@ -1027,7 +1028,7 @@
     // the Captain switch: on, the Captain plans and fans the work out; off, one agent takes it
     function setCaptain(on) {
       if (S.cap === null || S.cap === !!on) return;
-      S.cap = !!on; capBtn.setAttribute('aria-pressed', String(S.cap));
+      S.cap = !!on; capBtn.setAttribute('aria-pressed', String(S.cap)); placeholder();
       emit('captain', S.cap); emit('change', payload());
     }
     function swapIcon(b, html) {

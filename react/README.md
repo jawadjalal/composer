@@ -160,7 +160,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `Composer.Captain` | `className` | One toggle (`aria-pressed`). The Captain decides the plan, the swarm and when to ask. |
 | `Composer.Queue` | `className` | Messages added during a turn, waiting for it to end; each can be edited or removed. Renders nothing when empty. |
 
-`CaptainComposer` takes the Root props plus `placeholder` ("Ask the Captain"; "Add to the task" while it works) and `noCaptain`. It shows all 20 logos unless you pass `brands`.
+`CaptainComposer` takes the Root props plus `placeholder` (by default "Ask the Captain", "Ask <model>" with the Captain off, "Add to the task" while it works) and `noCaptain`. It shows all 20 logos unless you pass `brands`.
 
 ## Headless
 

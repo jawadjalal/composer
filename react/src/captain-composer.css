@@ -121,7 +121,8 @@
   color: var(--captain-primary-ink);
   transition: opacity var(--captain-duration-fast) var(--captain-ease), transform var(--captain-duration-fast) var(--captain-ease-spring);
 }
-.cap-send:disabled { opacity: .28; cursor: default; }
+/* nothing to send: a quiet bare arrow; words in the field fill it to the ink block */
+.cap-send:disabled { background: transparent; color: var(--captain-ink-3); cursor: default; }
 .cap-send:not(:disabled):hover { opacity: .88; }
 .cap-send:not(:disabled):active { transform: scale(.92); }
 .cap-send:focus-visible { opacity: .8; }

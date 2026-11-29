@@ -29,7 +29,7 @@ export interface Connector {
 export interface ComposerConfig {
   look?: {
     theme?: 'light' | 'dark' | 'auto'; accent?: string;
-    /** Default "Ask the Captain". While a turn runs it is "Add to the task". */
+    /** Default "Ask the Captain", or "Ask <model>" with the Captain off. While a turn runs it is "Add to the task". */
     placeholder?: string; width?: number;
     /** Corner radius of the shell in px; inner parts step down from it. */
     radius?: number;

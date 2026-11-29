@@ -356,7 +356,7 @@ export async function POST(req: Request) {
 <td>Messages added during a turn, waiting for it to end; each can be edited or removed. Renders nothing when empty.</td>
 </tr>
 </tbody></table>
-<p><code>CaptainComposer</code> takes the Root props plus <code>placeholder</code> (&quot;Ask the Captain&quot;; &quot;Add to the task&quot; while it works) and <code>noCaptain</code>. It shows all 20 logos unless you pass <code>brands</code>.</p>
+<p><code>CaptainComposer</code> takes the Root props plus <code>placeholder</code> (by default &quot;Ask the Captain&quot;, &quot;Ask <model>&quot; with the Captain off, &quot;Add to the task&quot; while it works) and <code>noCaptain</code>. It shows all 20 logos unless you pass <code>brands</code>.</p>
 <h2 id="headless">Headless</h2>
 <p><code>useComposer(options)</code> is the whole behaviour with no markup: state, keyboard, the trigger menu, files, the queue, and announcements. It returns prop getters to spread on your own elements.</p>
 <pre><code class="language-tsx">import { useComposer } from &#39;@/components/captain-composer-core&#39;;

@@ -135,7 +135,7 @@
 .ck-ctl .v>span{grid-area:1/1}
 .ck-sp{flex:1}
 /* send sits at the end of the model row */
-.ck-send{position:relative;flex:none;width:30px;height:30px;margin-left:2px;border-radius:var(--ck-r-chip);display:grid;place-items:center;background:var(--ck-press);color:var(--ck-ink-3);overflow:hidden;transition:background-color .16s ease,color .16s ease,transform .16s cubic-bezier(.3,1.5,.5,1)}
+.ck-send{position:relative;flex:none;width:30px;height:30px;margin-left:2px;border-radius:var(--ck-r-chip);display:grid;place-items:center;background:transparent;color:var(--ck-ink-3);overflow:hidden;transition:background-color .16s ease,color .16s ease,transform .16s cubic-bezier(.3,1.5,.5,1)}
 .ck-num{display:inline-flex;font-variant-numeric:tabular-nums}
 .ck-num .dg{display:inline-grid;overflow:hidden;height:1.25em;line-height:1.25em}
 .ck-num .dg>span{grid-area:1/1}

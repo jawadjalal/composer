@@ -12,4 +12,5 @@ Breaking:
 - Removed `Composer.Footer` and the `footer` prop. Put the repo and branch in your own layout if you need them.
 - Removed `ModelOption.description`, the effort label. The picker shows the model name only.
 - Send has two modes, `send` and `stop`. While a turn runs the button is Stop, and Enter adds to the task through the queue. The `queue` mode and its "Queue message" label are gone.
-- The default placeholder is "Ask the Captain". While the Captain works it is "Add to the task".
+- The default placeholder is "Ask the Captain", or "Ask <model>" with the Captain off. While a turn runs it is "Add to the task". Pass `placeholder` to set your own.
+- Send at rest with nothing to send is a quiet bare arrow; it fills to the ink block once there is text.

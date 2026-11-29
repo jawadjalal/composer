@@ -133,7 +133,7 @@ Every key is optional. Anything you leave out keeps the default, and `false` rem
 | `look.theme` | `'light'`, `'dark'` or `'auto'` |
 | `look.accent` | Accent colour for tokens and progress |
 | `look.radius` | Corner radius of the shell in px; inner parts step down from it |
-| `look.width`, `look.placeholder` | Width in px and the empty-field text ("Ask the Captain"; "Add to the task" while it works) |
+| `look.width`, `look.placeholder` | Width in px and the empty-field text (by default "Ask the Captain", "Ask Opus 5.5" with the Captain off, "Add to the task" while it works) |
 | `triggers` | The mention and skill characters (`@` and `/` by default), or `false` |
 | `mentions` | Files, and optionally agents and people, for `@` |
 | `skills` | The list for `/` |
