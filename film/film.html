@@ -163,10 +163,15 @@ async function story() {
   await beat();
 
   // back on the composer, still working: the second thought, and Stop
+  // off camera for two frames: the app narrows and the field measures its height again (the same value is no change to React)
+  window.__rec = false;
   setWidth(360);
-  setValue(field(), field().value); // the field measures its height again at the new width
-  await sleep(40);
+  const v = field().value;
+  setValue(field(), v.slice(0, -1));
+  setValue(field(), v);
+  await sleep(66);
   onComposer();
+  window.__rec = true;
   const stop = await until(() => q('.cap-send[data-mode="stop"]'));
   park(stop, -260, 130);
   await show(true);
