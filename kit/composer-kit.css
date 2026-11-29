@@ -138,9 +138,9 @@
 .ck-ctl .v>span{grid-area:1/1}
 .ck-sp{flex:1}
 /* send sits at the end of the model row */
-/* send: one 32px box that never moves or resizes. Empty it is quiet (aria-disabled); with something to send it is the ink
+/* send (.ck .ck-send, to outrank the .ck button reset): one 32px box that never moves or resizes. Empty it is quiet (aria-disabled); with something to send it is the ink
    block; while a turn runs the same block crossfades its arrow into a stop square. Enter sends with no animation. */
-.ck-send{position:relative;flex:none;width:32px;height:32px;margin-left:4px;border-radius:var(--ck-r-in);display:grid;place-items:center;background:var(--ck-send-quiet);color:var(--ck-send-quiet-ink);cursor:default;transition:background-color .15s ease,color .15s ease,transform .16s var(--ck-out)}
+.ck .ck-send{position:relative;flex:none;width:32px;height:32px;margin-left:4px;border-radius:var(--ck-r-in);display:grid;place-items:center;background:var(--ck-send-quiet);color:var(--ck-send-quiet-ink);cursor:default;transition:background-color .15s ease,color .15s ease,transform .16s var(--ck-out)}
 .ck-num{display:inline-flex;font-variant-numeric:tabular-nums}
 .ck-num .dg{display:inline-grid;overflow:hidden;height:1.25em;line-height:1.25em}
 .ck-num .dg>span{grid-area:1/1}
