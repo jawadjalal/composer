@@ -1,0 +1,241 @@
+/* Captain composer, MIT. Every value reads a --captain-* token (TOKENS.md). Logical properties throughout, so
+   dir="rtl" mirrors it. The derived tokens are declared again on the root, so a dial set on one composer
+   (--captain-radius, --captain-glass, --captain-depth) reshapes that composer. */
+
+.cap-composer {
+  --captain-radius-inner: max(3px, calc(var(--captain-radius) - 4px));
+  --captain-radius-chip: max(2px, calc(var(--captain-radius) - 7px));
+  --captain-radius-menu: max(4px, calc(var(--captain-radius) - 1px));
+  --captain-blur: calc(var(--captain-glass) * 24px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-family: var(--captain-font);
+  font-size: var(--captain-text-md);
+  line-height: var(--captain-leading);
+  color: var(--captain-ink);
+  background: color-mix(in srgb, var(--captain-surface) calc(100% - var(--captain-glass) * 22%), transparent);
+  -webkit-backdrop-filter: blur(var(--captain-blur)) saturate(calc(1 + .5 * var(--captain-glass)));
+  backdrop-filter: blur(var(--captain-blur)) saturate(calc(1 + .5 * var(--captain-glass)));
+  border-radius: var(--captain-radius);
+  box-shadow: 0 0 0 1px var(--captain-rim), var(--captain-shadow);
+  -webkit-font-smoothing: antialiased;
+}
+.cap-composer *, .cap-composer *::before, .cap-composer *::after { box-sizing: border-box; }
+.cap-composer :focus { outline: none; }
+/* :where keeps this reset at element specificity, so every .cap-* rule below wins over it */
+:where(.cap-composer) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.cap-composer[data-disabled] .cap-well { opacity: .6; }
+.cap-icon { display: block; fill: currentColor; flex: none; }
+.cap-num { font-variant-numeric: tabular-nums; }
+.cap-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the well: the field sits in a shallow inset, which deepens while it has focus */
+.cap-well {
+  position: relative;
+  margin: var(--captain-space-2) var(--captain-space-2) 0;
+  border-radius: var(--captain-radius-inner);
+  background: var(--captain-sink);
+  box-shadow: var(--captain-sink-shadow);
+  transition: box-shadow var(--captain-duration) var(--captain-ease), background-color var(--captain-duration) var(--captain-ease);
+}
+.cap-well:focus-within { box-shadow: var(--captain-sink-shadow), inset 0 0 0 1px var(--captain-rim-strong); }
+.cap-input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  resize: none;
+  border: 0;
+  background: transparent;
+  padding: 11px 12px;
+  font: inherit;
+  font-size: var(--captain-text-lg);
+  line-height: 1.55;
+  color: var(--captain-ink);
+  caret-color: var(--captain-accent);
+  scrollbar-width: thin;
+}
+.cap-input::placeholder { color: var(--captain-ink-3); opacity: 1; }
+.cap-input:disabled { cursor: not-allowed; }
+
+/* the toolbar: one row, grouped by space, one filled button */
+.cap-toolbar { display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 var(--captain-space-2); }
+.cap-spacer { flex: 1; }
+.cap-anchor { position: relative; display: inline-flex; }
+.cap-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--captain-control);
+  padding: 0 9px;
+  border-radius: var(--captain-radius-chip);
+  color: var(--captain-ink);
+  font-size: var(--captain-text-sm);
+  font-weight: var(--captain-weight-strong);
+  letter-spacing: var(--captain-tracking);
+  white-space: nowrap;
+  transition: background-color var(--captain-duration-fast) var(--captain-ease), transform var(--captain-duration-fast) var(--captain-ease-spring);
+}
+.cap-ctl:hover, .cap-ctl:focus-visible, .cap-ctl[aria-expanded="true"] { background: var(--captain-hover); }
+.cap-ctl:active { transform: scale(.96); }
+.cap-ctl .cap-icon:last-child { color: var(--captain-ink-3); }
+.cap-ctl-d { font-weight: var(--captain-weight); color: var(--captain-ink-3); font-size: var(--captain-text-xs); }
+.cap-icon-btn { width: var(--captain-control); padding: 0; justify-content: center; }
+.cap-status { margin-inline-start: 6px; font-size: var(--captain-text-xs); color: var(--captain-ink-2); white-space: nowrap; }
+.cap-status .cap-num { color: var(--captain-ink-3); }
+.cap-meter { display: inline-flex; gap: 6px; margin-inline-start: 6px; font-size: var(--captain-text-xs); color: var(--captain-ink-2); white-space: nowrap; }
+.cap-meter-t { color: var(--captain-ink-3); }
+.cap-meter-b { color: var(--captain-ink-3); }
+.cap-meter[data-state="warn"] { color: var(--captain-warning); }
+.cap-meter[data-state="over"] { color: var(--captain-danger); }
+
+/* send: the ink block; a square while a turn runs */
+.cap-send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  border-radius: var(--captain-radius-chip);
+  background: var(--captain-primary);
+  color: var(--captain-primary-ink);
+  transition: opacity var(--captain-duration-fast) var(--captain-ease), transform var(--captain-duration-fast) var(--captain-ease-spring);
+}
+.cap-send:disabled { opacity: .28; cursor: default; }
+.cap-send:not(:disabled):hover { opacity: .88; }
+.cap-send:not(:disabled):active { transform: scale(.92); }
+.cap-send:focus-visible { opacity: .8; }
+
+/* the footer band: context such as the repo and branch */
+.cap-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--captain-space-3);
+  min-height: 38px;
+  padding: 0 var(--captain-space-3);
+  border-radius: 0 0 var(--captain-radius) var(--captain-radius);
+  background: var(--captain-band);
+  box-shadow: inset 0 1px 0 var(--captain-rim-soft);
+  font-size: var(--captain-text-xs);
+  color: var(--captain-ink-2);
+}
+
+/* popovers: menus, the model list and the Captain panel open upward from their control */
+.cap-pop {
+  position: absolute;
+  z-index: var(--captain-z-menu);
+  inset-block-end: calc(100% + 6px);
+  inset-inline-start: 0;
+  min-width: 240px;
+  max-height: min(360px, 60vh);
+  overflow: auto;
+  padding: 4px;
+  border-radius: var(--captain-radius-menu);
+  background: var(--captain-surface);
+  box-shadow: 0 0 0 1px var(--captain-rim), var(--captain-shadow-menu);
+  color: var(--captain-ink);
+  transform-origin: bottom left;
+  animation: cap-pop-in var(--captain-duration) var(--captain-ease);
+}
+[dir="rtl"] .cap-pop { transform-origin: bottom right; }
+.cap-menu { inset-inline: 0; }
+@keyframes cap-pop-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+.cap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--captain-radius-chip);
+  font-size: var(--captain-text-sm);
+  cursor: pointer;
+}
+.cap-row[aria-selected="true"], .cap-list .cap-row.is-active { background: var(--captain-hover); }
+.cap-list .cap-row[aria-selected="true"]:not(.is-active) { background: none; }
+.cap-row-l { font-weight: var(--captain-weight-strong); white-space: nowrap; }
+.cap-row-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--captain-ink-3); font-size: var(--captain-text-xs); }
+.cap-row-check { margin-inline-start: auto; color: var(--captain-ink-2); }
+.cap-im { display: grid; place-items: center; width: 16px; color: var(--captain-ink-2); flex: none; }
+.cap-slash { font-family: var(--captain-font-mono); font-size: var(--captain-text-sm); }
+.cap-kbd { margin-inline-start: auto; font: inherit; font-size: var(--captain-text-xs); color: var(--captain-ink-3); }
+.cap-empty { padding: 8px; font-size: var(--captain-text-sm); color: var(--captain-ink-3); }
+
+/* marks */
+.cap-mark { display: block; fill: currentColor; flex: none; }
+.cap-mark.is-working .lit { animation: cap-shimmer 1.2s steps(2, jump-none) infinite; }
+@keyframes cap-shimmer { 50% { opacity: .35; } }
+.cap-brand { display: block; flex: none; }
+.dark .cap-brand.is-dark, [data-theme="dark"] .cap-brand.is-dark { filter: invert(1); }
+
+/* the Captain panel: segmented controls, the active option a black pill */
+.cap-dialog { min-width: min(368px, calc(100vw - 32px)); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.cap-field { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 4px 12px; }
+.cap-field-col { grid-template-columns: 1fr; }
+.cap-field-l { font-size: var(--captain-text-sm); color: var(--captain-ink-2); }
+.cap-field-d { grid-column: 2; font-size: var(--captain-text-xs); color: var(--captain-ink-3); }
+.cap-seg { display: flex; gap: 2px; justify-self: end; }
+.cap-seg-b {
+  height: 28px;
+  padding: 0 10px;
+  white-space: nowrap;
+  border-radius: var(--captain-radius-chip);
+  font-size: var(--captain-text-sm);
+  color: var(--captain-ink-2);
+  transition: background-color var(--captain-duration-fast) var(--captain-ease), color var(--captain-duration-fast) var(--captain-ease);
+}
+.cap-seg-b:hover, .cap-seg-b:focus-visible { background: var(--captain-hover); color: var(--captain-ink); }
+.cap-seg-b[aria-checked="true"] { background: var(--captain-primary); color: var(--captain-primary-ink); }
+.cap-types { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+.cap-switch-row { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: var(--captain-radius-chip); font-size: var(--captain-text-sm); text-align: start; }
+.cap-switch-row:hover, .cap-switch-row:focus-visible { background: var(--captain-hover); }
+.cap-switch { position: relative; margin-inline-start: auto; width: 28px; height: 16px; flex: none; border-radius: max(3px, var(--captain-radius-chip)); background: var(--captain-rim-strong); transition: background-color var(--captain-duration) var(--captain-ease); }
+.cap-switch i { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 12px; height: 12px; border-radius: max(2px, calc(var(--captain-radius-chip) - 2px)); background: var(--captain-surface); box-shadow: var(--captain-raise); transition: transform var(--captain-duration) var(--captain-ease-spring); }
+.cap-switch-row[aria-checked="true"] .cap-switch { background: var(--captain-primary); }
+.cap-switch-row[aria-checked="true"] .cap-switch i { transform: translateX(12px); }
+[dir="rtl"] .cap-switch-row[aria-checked="true"] .cap-switch i { transform: translateX(-12px); }
+
+/* attachments: one row above the field */
+.cap-atts { display: flex; gap: var(--captain-space-3); overflow-x: auto; margin: 0; padding: 10px var(--captain-space-3) 2px; list-style: none; scrollbar-width: none; }
+.cap-att { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; max-width: 260px; flex: none; padding-inline-end: 22px; }
+.cap-att-img { width: 44px; height: 44px; object-fit: cover; border-radius: var(--captain-radius-chip); box-shadow: 0 0 0 1px var(--captain-rim-soft); }
+.cap-att-ic { color: var(--captain-ink-2); }
+.cap-att-t { display: flex; flex-direction: column; min-width: 0; }
+.cap-att-n { font-size: var(--captain-text-sm); font-weight: var(--captain-weight-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap-att-m { font-size: var(--captain-text-xs); color: var(--captain-ink-3); white-space: nowrap; }
+.cap-att[data-status="error"] .cap-att-m { color: var(--captain-danger); }
+.cap-att-x { position: absolute; inset-block-start: 2px; inset-inline-end: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--captain-radius-chip); color: var(--captain-ink-3); }
+.cap-att-x:hover, .cap-att-x:focus-visible { background: var(--captain-hover); color: var(--captain-ink); }
+
+/* the queue: what waits for the turn to end */
+.cap-queue { margin: 0; padding: 4px var(--captain-space-2) 0; list-style: none; }
+.cap-q { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px; font-size: var(--captain-text-sm); color: var(--captain-ink-2); }
+.cap-q-n { width: 16px; text-align: center; color: var(--captain-ink-3); font-size: var(--captain-text-xs); }
+.cap-q-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-q-b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--captain-radius-chip); color: var(--captain-ink-3); }
+.cap-q-b:hover, .cap-q-b:focus-visible { background: var(--captain-hover); color: var(--captain-ink); }
+
+/* touch: 44px targets */
+@media (pointer: coarse) {
+  .cap-ctl, .cap-icon-btn { height: var(--captain-control-touch); min-width: var(--captain-control-touch); }
+  .cap-send { width: 44px; height: 44px; }
+  .cap-row, .cap-switch-row { min-height: 44px; }
+  .cap-seg-b { height: 40px; }
+  .cap-att-x, .cap-q-b { width: 44px; height: 44px; }
+}
+/* narrow: the descriptions go first, then labels give way to marks */
+@container (max-width: 420px) {
+  .cap-ctl-d { display: none; }
+}
+@media (max-width: 420px) {
+  .cap-ctl-d, .cap-status { display: none; }
+  .cap-dialog { min-width: min(320px, calc(100vw - 32px)); }
+  .cap-field { grid-template-columns: 1fr; }
+  .cap-seg { justify-self: start; flex-wrap: wrap; }
+  .cap-field-d { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cap-pop { animation: none; }
+  .cap-mark.is-working .lit { animation: none; }
+}

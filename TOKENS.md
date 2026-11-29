@@ -2,7 +2,7 @@
 
 One set of CSS variables for the three Captain components: the composer, the Captain sidebar and the transcript. When they share these names, an app themes all three at once, and they look like one family.
 
-The source of truth is [`tokens/captain-tokens.css`](tokens/captain-tokens.css). This file is the spec for it. Version 1.0.
+The source of truth is [`tokens/captain-tokens.css`](tokens/captain-tokens.css). This file is the spec for it. Version 1.0.1.
 
 ## Rules
 
@@ -18,7 +18,7 @@ The source of truth is [`tokens/captain-tokens.css`](tokens/captain-tokens.css).
    - `--captain-glass` and `--captain-depth` are numbers from 0 to 1. `--captain-radius` is a length.
    - Other tokens derive from these three: the sink, the blur and the inner radii.
    - **Re-declare the derived tokens on the component root.** Every component does this, so a dial set on one instance reshapes that instance. A derived value is resolved where it is declared, so it would not change if it were only declared on `:root`.
-6. **Contrast.** Every ink token passes WCAG AA (4.5:1) for 12px text on `surface`, `band` and `ground`, in both themes. Check any change with the numbers below.
+6. **Contrast.** Every ink token passes WCAG AA (4.5:1) for 12px text on `surface`, `band` and `ground`, and on the `hover` tint over `surface` (a highlighted menu row), in both themes. Check any change with the numbers below.
 7. **Motion.**
    - Durations and easings are tokens. Under `prefers-reduced-motion: reduce`, the durations become 0 and the springs become linear.
    - A component reads `var(--captain-duration)` rather than adding its own media query.
@@ -34,7 +34,7 @@ The source of truth is [`tokens/captain-tokens.css`](tokens/captain-tokens.css).
 | `--captain-band` | `#F3F4F6` | `#1B1C20` | secondary bands: composer footer, sidebar panel |
 | `--captain-ink` | `#111214` | `#ECEDEF` | primary text and icons |
 | `--captain-ink-2` | `#4F535B` | `#B0B4BC` | secondary text |
-| `--captain-ink-3` | `#6B7079` | `#8F939C` | tertiary text, placeholders, meta (AA on all grounds) |
+| `--captain-ink-3` | `#696E77` | `#989CA5` | tertiary text, placeholders, meta (AA on all grounds and on the hover tint) |
 | `--captain-rim` | ink at 10% | white at 13% | hairline borders |
 | `--captain-rim-strong` | ink at 18% | white at 20% | the rim of a focused field |
 | `--captain-rim-soft` | ink at 6% | white at 5.5% | dividers inside a surface |
@@ -238,21 +238,24 @@ During the move, a component may keep its old names as aliases, for example `--c
 
 The WCAG contrast ratio of each ink on each ground. Every ratio must be 4.5 or more.
 
-| Ink | on surface | on band | on ground |
-|---|---|---|---|
-| light `ink-2` `#4F535B` | 7.72 | 7.01 | 7.2 |
-| light `ink-3` `#6B7079` | 4.98 | 4.52 | 4.64 |
-| dark `ink-2` `#B0B4BC` | 7.35 | 8.19 | 9.22 |
-| dark `ink-3` `#8F939C` | 4.96 | 5.53 | 6.23 |
-| light `accent` `#2E5BFF` | 5.18 | 4.7 | 4.83 |
-| light `danger` `#C4321F` | 5.49 | 4.99 | |
-| dark `danger` `#FF8A75` | 6.65 | 7.41 | |
-| light `success` `#1A7A43` | 5.37 | 4.88 | 5.01 |
-| light `warning` `#985800` | 5.63 | 5.11 | 5.25 |
-| dark `success` `#3DBB6E` | 6.21 | | |
-| dark `warning` `#E0A040` | 6.75 | | |
+| Ink | on surface | on band | on ground | on hover |
+|---|---|---|---|---|
+| light `ink-2` `#4F535B` | 7.72 | 7.01 | 7.2 | 6.96 |
+| light `ink-3` `#696E77` | 5.13 | 4.66 | 4.78 | 4.62 |
+| dark `ink-2` `#B0B4BC` | 7.35 | 8.19 | 9.22 | 6.14 |
+| dark `ink-3` `#989CA5` | 5.55 | 6.19 | 6.97 | 4.64 |
+| light `accent` `#2E5BFF` | 5.18 | 4.7 | 4.83 | 4.67 |
+| light `danger` `#C4321F` | 5.49 | 4.99 | 5.12 | 4.95 |
+| dark `danger` `#FF8A75` | 6.65 | 7.41 | 8.35 | 5.56 |
+| light `success` `#1A7A43` | 5.37 | 4.88 | 5.01 | 4.84 |
+| light `warning` `#985800` | 5.63 | 5.11 | 5.25 | 5.07 |
+| dark `success` `#3DBB6E` | 6.21 | 6.92 | 7.79 | 5.19 |
+| dark `warning` `#E0A040` | 6.75 | 7.52 | 8.47 | 5.64 |
+
+"On hover" is the `hover` tint composited over `surface`: `#F3F3F3` in light, `#313238` in dark.
 
 Some old values failed this check, so they changed here:
 - The composer's `ink-3`: `#767B84` was 4.25 on white, and `#868A93` was 4.42 on the dark surface.
+- 1.0.1: `ink-3` moved from `#6B7079` / `#8F939C` to `#696E77` / `#989CA5`. The old values were 4.49 and 4.15 on a highlighted menu row; axe caught it in the composer's browser tests.
 - The sidebar's `--grn` `#1E8A4C` was 4.38 on white.
 - The sidebar's `--amb` `#A86200` was 4.32 on the band.

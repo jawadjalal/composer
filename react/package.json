@@ -1,0 +1,99 @@
+{
+  "name": "@captain/composer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Captain composer for React: a typed headless core, composable styled parts, and a Vercel AI SDK adapter.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk.d.ts",
+      "import": "./dist/ai-sdk.js"
+    },
+    "./captain-composer.css": "./src/captain-composer.css"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "styles": "node scripts/styles.mjs",
+    "styles:check": "node scripts/styles.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsup",
+    "size": "size-limit",
+    "demo": "vite demo",
+    "demo:build": "vite build demo",
+    "e2e": "playwright test",
+    "changeset": "changeset"
+  },
+  "peerDependencies": {
+    "react": ">=18.2",
+    "react-dom": ">=18.2"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@changesets/cli": "2.29.4",
+    "@playwright/test": "1.65.1",
+    "@size-limit/preset-small-lib": "11.2.0",
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/user-event": "14.6.1",
+    "@types/react": "19.1.6",
+    "@types/react-dom": "19.1.5",
+    "@vitejs/plugin-react": "4.5.0",
+    "axe-core": "4.10.3",
+    "jsdom": "26.1.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "size-limit": "11.2.0",
+    "tsup": "8.5.0",
+    "typescript": "5.8.3",
+    "vite": "6.3.5",
+    "vitest": "3.1.4"
+  },
+  "size-limit": [
+    {
+      "name": "composer, all parts and styles",
+      "path": "dist/index.js",
+      "import": "{ CaptainComposer, fromChat }",
+      "ignore": [
+        "react",
+        "react-dom"
+      ],
+      "limit": "24 kB"
+    },
+    {
+      "name": "headless core only",
+      "path": "dist/core.js",
+      "import": "{ useComposer }",
+      "ignore": [
+        "react",
+        "react-dom"
+      ],
+      "limit": "4 kB"
+    },
+    {
+      "name": "AI SDK adapter only",
+      "path": "dist/ai-sdk.js",
+      "import": "{ fromChat }",
+      "ignore": [
+        "react",
+        "react-dom"
+      ],
+      "limit": "1 kB"
+    }
+  ]
+}
