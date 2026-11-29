@@ -5,6 +5,8 @@ import { mkdirSync } from 'node:fs';
 mkdirSync('stills', { recursive: true });
 
 async function axe(page: Page, label: string) {
+  // measure the settled UI: a menu fading in has its text at partial opacity
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
   const r = await new AxeBuilder({ page }).include('.cap-composer').analyze();
   const v = r.violations.map(x => `${x.id} (${x.impact}): ${x.nodes.map(n => n.target.join(' ')).join(' | ')}`);
   console.log(`AXE ${label}: ${r.violations.length} violations, ${r.passes.length} rules passed`);
