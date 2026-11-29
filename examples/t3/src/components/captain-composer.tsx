@@ -14,6 +14,10 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 function chain<E extends { defaultPrevented: boolean }>(yours: ((e: E) => void) | undefined, ours: ((e: E) => void) | undefined) {
   return (e: E) => { yours?.(e); if (!e.defaultPrevented) ours?.(e); };
 }
+/** Both always run: for bookkeeping (the drag depth) that must not be skipped when your handler calls preventDefault. */
+function both<E>(yours: ((e: E) => void) | undefined, ours: (e: E) => void) {
+  return (e: E) => { yours?.(e); ours(e); };
+}
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /* ---------- context ---------- */
@@ -101,7 +105,7 @@ export const Root = /* @__PURE__ */ forwardRef<HTMLDivElement, RootProps>(functi
     <Ctx.Provider value={api}><BrandsCtx.Provider value={brands}>
       {/* React 19 hoists this into <head> once, however many composers render; SSR-safe */}
       {!unstyled && <style href="captain-composer" precedence="default">{STYLES}</style>}
-      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...rest} data-dragging={drop['data-dragging']} onDragEnter={chain(onDragEnter, drop.onDragEnter)} onDragLeave={chain(onDragLeave, drop.onDragLeave)} onDragOver={chain(onDragOver, drop.onDragOver)} onDrop={chain(onDrop, drop.onDrop)}>
+      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...rest} data-dragging={drop['data-dragging']} onDragEnter={both(onDragEnter, drop.onDragEnter)} onDragLeave={both(onDragLeave, drop.onDragLeave)} onDragOver={chain(onDragOver, drop.onDragOver)} onDrop={both(onDrop, drop.onDrop)}>
         {children}
         <div id={api.ids.live} className="cap-sr" role="status" aria-live="polite" aria-atomic="true">{api.announcement}</div>
       </div>
@@ -116,7 +120,7 @@ export interface InputProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElem
 }
 
 /** The text field. A textarea, so IME, spellcheck, autofill and screen readers behave natively. */
-export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, onKeyDown, onPaste, onBlur, onSelect, ...rest }, ref) {
+export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, onKeyDown, onPaste, onBlur, onSelect, onScroll, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getInputProps();
   const el = c.inputRef;
@@ -133,7 +137,13 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
   const hl = useRef<HTMLDivElement>(null);
   const spans = mentionRanges(c.value, c.mentions);
   const sync = () => { if (hl.current && el.current) hl.current.scrollTop = el.current.scrollTop; };
-  useIso(sync, [c.value]);
+  // the mirror takes the textarea's computed metrics, so the marks sit on the typed text whatever styles reach either
+  useIso(() => {
+    const h = hl.current, t = el.current; if (!h || !t) return;
+    const cs = getComputedStyle(t);
+    for (const k of MIRROR) h.style.setProperty(k, cs.getPropertyValue(k));
+    sync();
+  }, [c.value, spans.length > 0]);
   return (
     <div className="cap-well">
       {spans.length > 0 && (
@@ -146,11 +156,14 @@ export const Input = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, InputProps>
         placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : placeholder}
         aria-label={rest['aria-label'] ?? 'Message'} {...rest}
         onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)}
-        onScroll={sync} />
+        onScroll={both(onScroll, sync)} />
       <Menu />
     </div>
   );
 });
+
+const MIRROR = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'word-spacing', 'text-align', 'text-transform', 'text-indent', 'tab-size', 'direction', 'overflow-y'];
 
 /** Where each picked mention sits in the text: whole tokens only, so a half-deleted one stops being marked. */
 function mentionRanges(value: string, mentions: readonly Mention[]) {
@@ -163,7 +176,8 @@ function mentionRanges(value: string, mentions: readonly Mention[]) {
     }
   }
   if (!hits.length) return [];
-  hits.sort((x, y) => x.a - y.a);
+  // at the same start, the longer mention wins (@Claude Code over @Claude)
+  hits.sort((x, y) => x.a - y.a || y.b - x.b);
   const out: { a: number; b: number; m: boolean }[] = [];
   let at = 0;
   for (const h of hits) { if (h.a < at) continue; if (h.a > at) out.push({ a: at, b: h.a, m: false }); out.push({ ...h, m: true }); at = h.b; }

@@ -138,6 +138,18 @@ describe('the @ and / menu', () => {
     expect(input).toHaveValue('@agent-2x ');
     expect(container.querySelector('.cap-hl mark')).toBeNull();
   });
+  it('leaves a mention alone when Backspace is not right after the whole token', async () => {
+    const { user, input } = setup();
+    await user.type(input, '@age{ArrowDown}{Enter}');
+    await user.keyboard('{Backspace}x{ArrowLeft}{Backspace}');
+    expect(input).toHaveValue('@agent-x');
+  });
+  it('runs your onScroll as well as its own', () => {
+    const onScroll = vi.fn();
+    render(<Composer.Root><Composer.Input onScroll={onScroll} /></Composer.Root>);
+    fireEvent.scroll(screen.getByRole('textbox'));
+    expect(onScroll).toHaveBeenCalledTimes(1);
+  });
   it('offers slash commands only at the start', async () => {
     const { user, input } = setup();
     await user.type(input, '/re');
@@ -303,6 +315,17 @@ describe('feel', () => {
     expect(root).toHaveAttribute('data-dragging');
     fireEvent.dragLeave(root, { dataTransfer: { types: ['Files'] } });
     expect(root).not.toHaveAttribute('data-dragging');
+  });
+  it('lets go of the drag even when your onDrop takes the files', () => {
+    const onDrop = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const { container } = render(<CaptainComposer onDrop={onDrop} />);
+    const root = container.querySelector('.cap-composer')!;
+    const file = new File(['x'], 'a.txt', { type: 'text/plain' });
+    fireEvent.dragEnter(root, { dataTransfer: { types: ['Files'] } });
+    fireEvent.drop(root, { dataTransfer: { types: ['Files'], files: [file] } });
+    expect(onDrop).toHaveBeenCalled();
+    expect(root).not.toHaveAttribute('data-dragging');
+    expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
   });
 });
 

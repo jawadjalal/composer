@@ -227,6 +227,19 @@ Every ink passes WCAG AA on every surface it sits on, in both themes; TOKENS.md 
 | Backspace after a mention | Remove the whole mention |
 | ↑ ↓, Enter or Tab | Move through the menu and pick |
 
+## Size
+
+CI measures each import with size-limit (minified and gzipped, React excluded) and fails if one grows past its budget.
+
+| Import | gzip | Budget |
+|---|---|---|
+| `{ Composer, fromChat }`: every part and the styles, with only the logos you pass | 14.9 kB | 15 kB |
+| `CaptainComposer` with all 20 logos | 22.7 kB | 24 kB |
+| `useComposer` from `/core`, headless | 4.1 kB | 4.5 kB |
+| `fromChat` from `/ai-sdk` | 0.4 kB | 1 kB |
+
+Logos are separate exports (`import { claude, openai } from '@captain/composer/brands'`), so a bundle carries only the marks it names. `dist` ships unminified so the `/* @__PURE__ */` marks survive and your bundler drops the parts you don't use.
+
 ## Recipes
 
 **Controlled text** (drafts saved per thread):

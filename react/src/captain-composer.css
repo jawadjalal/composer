@@ -66,9 +66,10 @@
   font: inherit;
   font-size: var(--captain-text-lg);
   line-height: 1.55;
+  border: 0 solid transparent;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  overflow-y: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
   color: transparent;
   pointer-events: none;

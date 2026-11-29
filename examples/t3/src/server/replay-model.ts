@@ -15,7 +15,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
 function step(prompt: Array<{ role: string; content: unknown }>) {
   const done = new Set<string>();
   let approved: unknown = null;
-  for (const m of prompt) {
+  // only this turn counts: the tool results after the person's last message
+  const from = prompt.map((m) => m.role).lastIndexOf("user");
+  for (const m of prompt.slice(from + 1)) {
     if (m.role !== "tool" || !Array.isArray(m.content)) continue;
     for (const p of m.content as Array<{ type: string; toolName?: string; output?: { value?: unknown } }>) {
       if (p.type !== "tool-result" || !p.toolName) continue;

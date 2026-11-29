@@ -271,15 +271,18 @@ export function useComposer(o: ComposerOptions = {}) {
       if (c === t.selectionEnd && c > 0) {
         const m = picked.current.find(x => {
           const tok = x.trigger + x.label, a = c - tok.length;
-          return a >= 0 && value.slice(a, c) === tok && (a === 0 || /\s/.test(value[a - 1] ?? ''));
+          return a >= 0 && value.slice(a, c) === tok && (a === 0 || /\s/.test(value[a - 1] ?? '')) && (c === value.length || /\s/.test(value[c] ?? ''));
         });
         if (m) {
           e.preventDefault();
           const a = c - m.trigger.length - m.label.length;
           const next = value.slice(0, a) + value.slice(c);
           if (!next.includes(m.trigger + m.label)) picked.current = picked.current.filter(x => x !== m);
-          setValue(next); setMenu(null);
-          raf(() => { const el = inputRef.current; if (el) el.setSelectionRange(a, a); });
+          // delete through the editor so Cmd+Z brings the mention back; fall back to setting the value
+          let native = false;
+          try { t.setSelectionRange(a, c); native = !!t.ownerDocument.execCommand?.('delete'); } catch { native = false; }
+          if (!native) { setValue(next); raf(() => { const el = inputRef.current; if (el) el.setSelectionRange(a, a); }); }
+          setMenu(null);
           say(`Removed ${m.trigger}${m.label}`);
           return;
         }
@@ -344,7 +347,8 @@ export function useComposer(o: ComposerOptions = {}) {
     onDragEnter: (e: DragEvent) => { if (!latest.current.disabled && isFiles(e)) { dragDepth.current++; setDragging(true); } },
     onDragLeave: (e: DragEvent) => { if (isFiles(e) && --dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } },
     onDragOver: (e: DragEvent) => { if (!latest.current.disabled && Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); },
-    onDrop: (e: DragEvent) => { dragDepth.current = 0; setDragging(false); if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
+    // the depth always resets; the files are only taken when your onDrop didn't call preventDefault
+    onDrop: (e: DragEvent) => { dragDepth.current = 0; setDragging(false); if (!e.defaultPrevented && e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
   }), [addFiles, dragging]);
 
   return {

@@ -74,7 +74,7 @@ td code{font-size:12px}
   <a href="https://github.com/jawadjalal/composer">GitHub</a>
 </header>
 <div class="wrap">
-  <nav class="toc" aria-label="On this page"><a href="#install">Install</a><a href="#quick-start">Quick start</a><a href="#with-the-vercel-ai-sdk">With the Vercel AI SDK</a><a href="#parts">Parts</a><a href="#headless">Headless</a><a href="#theming">Theming</a><a href="#accessibility">Accessibility</a><a href="#recipes">Recipes</a><a href="#develop">Develop</a></nav>
+  <nav class="toc" aria-label="On this page"><a href="#install">Install</a><a href="#quick-start">Quick start</a><a href="#with-the-vercel-ai-sdk">With the Vercel AI SDK</a><a href="#parts">Parts</a><a href="#headless">Headless</a><a href="#theming">Theming</a><a href="#accessibility">Accessibility</a><a href="#size">Size</a><a href="#recipes">Recipes</a><a href="#develop">Develop</a></nav>
   <main>
     <h1>Composer for React</h1>
     <p class="lede">The message box for an agent app: mentions, skills, files, a model picker, the Captain swarm control, a queue for follow-ups while a turn runs, and stop. It has a typed headless core, composable styled parts, and an adapter for the Vercel AI SDK. It is safe for SSR and the App Router, and works with React 18.2 and 19.</p>
@@ -446,6 +446,38 @@ function Bare({ onSubmit }) {
 <td>Move through the menu and pick</td>
 </tr>
 </tbody></table>
+<h2 id="size">Size</h2>
+<p>CI measures each import with size-limit (minified and gzipped, React excluded) and fails if one grows past its budget.</p>
+<table>
+<thead>
+<tr>
+<th>Import</th>
+<th>gzip</th>
+<th>Budget</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>{ Composer, fromChat }</code>: every part and the styles, with only the logos you pass</td>
+<td>14.9 kB</td>
+<td>15 kB</td>
+</tr>
+<tr>
+<td><code>CaptainComposer</code> with all 20 logos</td>
+<td>22.7 kB</td>
+<td>24 kB</td>
+</tr>
+<tr>
+<td><code>useComposer</code> from <code>/core</code>, headless</td>
+<td>4.1 kB</td>
+<td>4.5 kB</td>
+</tr>
+<tr>
+<td><code>fromChat</code> from <code>/ai-sdk</code></td>
+<td>0.4 kB</td>
+<td>1 kB</td>
+</tr>
+</tbody></table>
+<p>Logos are separate exports (<code>import { claude, openai } from &#39;@captain/composer/brands&#39;</code>), so a bundle carries only the marks it names. <code>dist</code> ships unminified so the <code>/* @__PURE__ */</code> marks survive and your bundler drops the parts you don&#39;t use.</p>
 <h2 id="recipes">Recipes</h2>
 <p><strong>Controlled text</strong> (drafts saved per thread):</p>
 <pre><code class="language-tsx">const [draft, setDraft] = useState(saved);
