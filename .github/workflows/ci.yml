@@ -58,6 +58,10 @@ jobs:
         run: |
           npx --yes shadcn@2.7.0 build
           git diff --exit-code public/r || (echo "public/r is stale: run npx shadcn@2.7.0 build" && exit 1)
+      - name: The docs page is built from react/README.md
+        run: |
+          npx --yes marked@15.0.12 --gfm -i react/README.md -o docs.body.html
+          node scripts/docs.mjs --check
 
   t3:
     # A clean clone of the create-t3-app example, timed until the chat route streams a reply.

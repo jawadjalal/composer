@@ -8,7 +8,8 @@ export default defineConfig({
   webServer: {
     command: "npx next start -H 127.0.0.1 -p 3000",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    // CI starts the server in the step before, to time the first streamed reply
+    reuseExistingServer: true,
     timeout: 60_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

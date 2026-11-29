@@ -27,8 +27,9 @@ function setup(props: Partial<RootProps> = {}) {
 }
 
 async function noViolations(node: Element) {
-  // color-contrast needs real layout; the Playwright suite checks it in a browser
-  const r = await axe.run(node, { rules: { 'color-contrast': { enabled: false } } });
+  // color-contrast needs real layout, so the Playwright suite checks it in a browser.
+  // region is a page rule (content belongs in landmarks); the bare test render has no page around it.
+  const r = await axe.run(node, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
   expect(r.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
 
