@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap">
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F6F7F9; }
-  #stage { position: absolute; left: 0; top: 0; width: 600px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  #stage { position: absolute; left: 0; top: 0; width: 600px; height: 1080px; transform-origin: 0 0; }
   /* the app at 600px: narrow enough that every block fills the frame at a 2-3.5x crop, wide enough to stay on its desktop rules */
   #app { display: block; width: 600px; height: 1080px; border: 0; }
   #cur { position: absolute; left: 0; top: 0; width: 44px; height: 44px; pointer-events: none; opacity: 0; z-index: 5; transform-origin: 5px 4px; }
@@ -133,14 +133,15 @@ async function story() {
   // 0 s: the composer, almost ready. The last word, send, and the same box turns to Stop by 1.2 s
   onComposer();
   const send = q('.cap-send');
-  park(send, -250, 150);
+  park(send, -200, 120);
   cur.style.opacity = '1';
+  await sleep(100); // the stage rasters at the new scale before the first frame
   T0 = performance.now();
   window.__rec = true;
-  await type(' handling.', 30);
-  await click(send, 380);
+  await type(' handling.', 36);
+  await click(send, 300);
   // the cursor leaves the box, so the arrow to stop crossfade is in plain view
-  await moveTo(() => ({ x: pos.x + 120, y: pos.y + 170 }), 260);
+  await moveTo(() => ({ x: pos.x + 120, y: pos.y + 170 }), 200);
   await show(false);
 
   // the plan, approved
