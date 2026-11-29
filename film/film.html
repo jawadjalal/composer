@@ -155,15 +155,14 @@ async function story() {
   await beat();
   shot(union(sw), { fill: 0.9 });
   await beat();
-  await beat();
 
-  // back on the composer while it works: Add to the task, and Stop
+  // back on the composer while the agents still work: Add to the task, and Stop
   rest();
   const stop = await until(() => q('.cap-send[data-mode="stop"]'));
   park(stop, -360, 110);
-  await sleep(600);
+  await sleep(250);
   await show(true);
-  await click(stop, 700);
+  await click(stop, 600);
   await sleep(300);
   hide();
   await beat();
