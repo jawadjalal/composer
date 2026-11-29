@@ -907,7 +907,7 @@ async function playCaptain(my, said) {
   const plan = swarmPlan(n, K.types), all = plan.flatMap(l => l.agents);
   if (!said) th.user('Ship dark mode for the settings pages, with tests, an accessibility pass and docs.');
   ck.setBusy(true, 'Captain'); ck.spend({ usd: 0, tokens: 0 });
-  const cap = th.agent(capWho()); capLive = { turn: cap, plan };
+  const cap = th.agent(capWho()); capLive = { turn: cap, plan, n };
   let usd = 0, tok = 0;
   const meter = setInterval(() => {
     if (!live()) { clearInterval(meter); return; }
@@ -1062,13 +1062,16 @@ function apply() {
     ck = ComposerKit.create('#composer', live);
     ck.on('submit', p => { lastPayload = p; if (tab === 'payload') show(); });
     th.bind(ck, reply);
+    // a stopped run is over: the next preset or task starts fresh
+    ck.on('stop', () => { capLive = null; });
     rebuilt = true;
     ck.on('captain', c => { if (!st.show.captain) return; st.cap.size = String(c.size); st.cap.autonomy = c.autonomy; st.cap.budget = String(c.budget); Object.keys(st.cap.types).forEach(k => { st.cap.types[k] = c.types.includes(k); }); if (!c.on) st.show.captain = false; preset = null; markPreset(); sync(); cfg = toConfig(st); lastShape = shapeOf(cfg) + JSON.stringify(st.voice); show(); save(); });
     ck.on('change', () => { if (tab === 'payload' && !lastPayload) show(); });
   } else if (shape === lastShape) ck.look(cfg.look);
   else { ck.update(live); resetStates(); rebuilt = true; }
   th.setTheme(st.look.theme);
-  if (capLive && cfg.captain) {
+  // the same swarm restyled keeps running; a different swarm size starts a new run
+  if (capLive && cfg.captain && cfg.captain.size === capLive.n) {
     if (rebuilt) ck.setBusy(true, 'Captain');
     document.querySelectorAll('#thread .ckt-board').forEach(b => { b.className = b.className.replace(/\bd-[\w-]+/, 'd-' + st.cap.density); });
     playedFor = preset; rebuilt = false;
