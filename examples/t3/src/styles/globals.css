@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* the composer reads --captain-* tokens (TOKENS.md); point its font at the one next/font loaded */
+:root {
+  --captain-font: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+}

@@ -1,0 +1,278 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from 'react';
+import type {
+  Attachment, CaptainSettings, ComposerMessage, ComposerOptions, ComposerStatus, MenuState, Mention, MentionItem,
+  QueuedMessage, TriggerConfig,
+} from './captain-composer-types';
+
+/** A value that is controlled when `value` is given and uncontrolled otherwise. */
+export function useControllable<T>(value: T | undefined, initial: T, onChange?: (v: T) => void): [T, (v: T) => void] {
+  const [inner, setInner] = useState<T>(initial);
+  const controlled = value !== undefined;
+  const current = controlled ? (value as T) : inner;
+  const set = useCallback((v: T) => { if (!controlled) setInner(v); onChange?.(v); }, [controlled, onChange]);
+  return [current, set];
+}
+
+export const DEFAULT_CAPTAIN: CaptainSettings = { enabled: true, size: 12, autonomy: 'risk', budget: 2, types: ['build', 'design', 'tests', 'review', 'docs'] };
+
+const busyOf = (s: ComposerStatus) => s === 'submitted' || s === 'streaming';
+let seq = 0;
+const nextId = (p: string) => `${p}-${(++seq).toString(36)}`;
+const raf = (f: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(f, 0));
+const fmtBytes = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+
+/** Where a trigger character starts before the caret, if the caret is inside a mention being typed. */
+export function findTrigger(value: string, caret: number, triggers: TriggerConfig[]): { trigger: TriggerConfig; start: number; query: string } | null {
+  const before = value.slice(0, caret);
+  for (const trigger of triggers) {
+    const i = before.lastIndexOf(trigger.char);
+    if (i < 0) continue;
+    if (trigger.startOnly ? before.slice(0, i).trim() !== '' : i > 0 && !/\s/.test(before[i - 1])) continue;
+    const query = before.slice(i + 1);
+    if (/\s/.test(query) || query.length > 40) continue;
+    return { trigger, start: i, query };
+  }
+  return null;
+}
+
+/** Filter and rank a fixed list: prefix matches first, then anything containing the query. */
+export function filterItems(items: MentionItem[], query: string, limit = 8): MentionItem[] {
+  const q = query.toLowerCase();
+  if (!q) return items.slice(0, limit);
+  const starts: MentionItem[] = [], has: MentionItem[] = [];
+  for (const it of items) {
+    const l = it.label.toLowerCase(), id = it.id.toLowerCase();
+    if (l.startsWith(q) || id.startsWith(q)) starts.push(it);
+    else if (l.includes(q) || id.includes(q) || (it.description || '').toLowerCase().includes(q)) has.push(it);
+  }
+  return starts.concat(has).slice(0, limit);
+}
+
+/** The mentions whose text is still in the message. */
+export function mentionsIn(text: string, picked: Mention[]): Mention[] {
+  const seen = new Set<string>();
+  return picked.filter(m => {
+    const k = m.trigger + m.id;
+    if (seen.has(k) || !text.includes(m.trigger + m.label)) return false;
+    seen.add(k); return true;
+  });
+}
+
+/**
+ * The headless composer: state, keyboard, menus, attachments, the queue and announcements.
+ * It renders nothing. `Composer.Root` calls it and shares the result through context; call it yourself to build
+ * your own markup, and spread the prop getters onto your elements.
+ */
+export function useComposer(o: ComposerOptions = {}) {
+  const uid = useId();
+  const ids = useMemo(() => ({ input: `${uid}-input`, menu: `${uid}-menu`, live: `${uid}-live`, option: (i: number) => `${uid}-opt-${i}` }), [uid]);
+  const status: ComposerStatus = o.status ?? 'ready';
+  const busy = busyOf(status);
+  const triggers = o.triggers ?? [];
+  const maxFileSize = o.maxFileSize ?? 25e6;
+  const agent = o.agentLabel ?? 'Agent';
+
+  const [value, setValue] = useControllable(o.value, o.defaultValue ?? '', o.onValueChange);
+  const [model, setModel] = useControllable(o.model, o.defaultModel ?? o.models?.[0]?.id ?? '', o.onModelChange);
+  const [captain, setCaptain] = useControllable<CaptainSettings | undefined>(o.captain, o.defaultCaptain, o.onCaptainChange as ((s: CaptainSettings | undefined) => void) | undefined);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [queue, setQueueState] = useState<QueuedMessage[]>([]);
+  const queueRef = useRef<QueuedMessage[]>([]);
+  const setQueue = useCallback((q: QueuedMessage[]) => { queueRef.current = q; setQueueState(q); }, []);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const picked = useRef<Mention[]>([]);
+  const lastSent = useRef('');
+  const dismissed = useRef<number | null>(null);
+  const objectUrls = useRef(new Set<string>());
+  const req = useRef(0);
+  const latest = useRef(o); latest.current = o;
+
+  const say = useCallback((t: string) => { setAnnouncement(''); raf(() => setAnnouncement(t)); }, []);
+
+  /* ---- the trigger menu ---- */
+  const syncMenu = useCallback((text: string, caret: number) => {
+    const hit = findTrigger(text, caret, triggers);
+    if (!hit || dismissed.current === hit.start) { if (!hit) dismissed.current = null; setMenu(null); return; }
+    const { trigger, start, query } = hit, limit = trigger.limit ?? 8;
+    const show = (items: MentionItem[]) => setMenu(m => ({ trigger, query, start, items, active: m && m.start === start ? Math.min(m.active, Math.max(0, items.length - 1)) : 0 }));
+    if (Array.isArray(trigger.items)) { show(filterItems(trigger.items, query, limit)); return; }
+    const my = ++req.current, r = trigger.items(query);
+    if (r instanceof Promise) r.then(items => { if (my === req.current) show(items.slice(0, limit)); }).catch(() => {});
+    else show(r.slice(0, limit));
+  }, [triggers]);
+
+  const pick = useCallback((item: MentionItem) => {
+    const el = inputRef.current;
+    if (!menu) return;
+    const caret = el ? el.selectionStart ?? value.length : value.length;
+    const insert = `${menu.trigger.char}${item.label} `;
+    const next = value.slice(0, menu.start) + insert + value.slice(caret);
+    picked.current.push({ id: item.id, label: item.label, kind: item.kind ?? (menu.trigger.char === '/' ? 'skill' : 'agent'), trigger: menu.trigger.char });
+    setValue(next); setMenu(null);
+    const at = menu.start + insert.length;
+    raf(() => { const e = inputRef.current; if (e) { e.focus(); e.setSelectionRange(at, at); } });
+  }, [menu, value, setValue]);
+
+  /* ---- attachments ---- */
+  const addFiles = useCallback((files: FileList | File[]) => {
+    const list = Array.from(files), max = latest.current.maxAttachments ?? Infinity;
+    const room = Math.max(0, max - attachments.length);
+    const take = list.slice(0, room);
+    if (list.length > room) say(`Only ${max} files fit. ${list.length - room} left out.`);
+    const made: Attachment[] = take.map(file => {
+      const tooBig = file.size > maxFileSize;
+      let url: string | undefined;
+      if (!tooBig && file.type.startsWith('image/') && typeof URL !== 'undefined' && URL.createObjectURL) { url = URL.createObjectURL(file); objectUrls.current.add(url); }
+      return { id: nextId('att'), name: file.name, size: file.size, type: file.type, file, url,
+        status: tooBig ? 'error' : latest.current.upload ? 'uploading' : 'ready',
+        error: tooBig ? `Too large: ${fmtBytes(file.size)}, the limit is ${fmtBytes(maxFileSize)}` : undefined };
+    });
+    if (!made.length) return;
+    setAttachments(a => a.concat(made));
+    say(made.length === 1 ? `Attached ${made[0].name}` : `Attached ${made.length} files`);
+    const up = latest.current.upload;
+    if (up) made.filter(a => a.status === 'uploading').forEach(a => {
+      up(a.file as File).then(({ url }) => setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, url, status: 'ready' } : x)),
+        (err: unknown) => setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, status: 'error', error: err instanceof Error ? err.message : 'Upload failed' } : x)));
+    });
+  }, [attachments.length, maxFileSize, say]);
+
+  const removeAttachment = useCallback((id: string) => {
+    const a = attachments.find(x => x.id === id);
+    if (!a) return;
+    if (a.url && objectUrls.current.has(a.url)) { URL.revokeObjectURL(a.url); objectUrls.current.delete(a.url); }
+    setAttachments(xs => xs.filter(x => x.id !== id));
+    say(`Removed ${a.name}`);
+  }, [attachments, say]);
+
+  useEffect(() => () => { objectUrls.current.forEach(u => URL.revokeObjectURL(u)); objectUrls.current.clear(); }, []);
+
+  /* ---- send, queue and stop ---- */
+  const uploading = attachments.some(a => a.status === 'uploading');
+  const ready = attachments.filter(a => a.status === 'ready');
+  const hasText = value.trim().length > 0;
+  const canSend = !o.disabled && !uploading && (hasText || ready.length > 0);
+
+  const submit = useCallback(() => {
+    if (!canSend) { if (uploading) say('Waiting for uploads to finish'); return false; }
+    const text = value.trim();
+    const message: ComposerMessage = { text, mentions: mentionsIn(text, picked.current), attachments: ready, model: model || undefined, captain: captain?.enabled ? captain : undefined };
+    lastSent.current = value;
+    picked.current = []; dismissed.current = null;
+    setValue(''); setAttachments(xs => xs.filter(a => a.status === 'error')); setMenu(null);
+    if (busy) {
+      if (latest.current.queue === false) return false;
+      const n = queueRef.current.concat({ ...message, id: nextId('q') });
+      setQueue(n); say(`Queued. ${n.length} waiting.`);
+      return true;
+    }
+    void latest.current.onSubmit?.(message);
+    return true;
+  }, [canSend, uploading, value, ready, model, captain, busy, setValue, setQueue, say]);
+
+  const stop = useCallback(() => { if (!busy) return; latest.current.onStop?.(); say('Stopped'); }, [busy, say]);
+  const removeQueued = useCallback((id: string) => setQueue(queueRef.current.filter(m => m.id !== id)), [setQueue]);
+  const editQueued = useCallback((id: string) => {
+    const m = queueRef.current.find(x => x.id === id);
+    if (!m) return;
+    setQueue(queueRef.current.filter(x => x.id !== id)); setValue(m.text); inputRef.current?.focus();
+  }, [setQueue, setValue]);
+
+  // announce the turn, and send the next queued message when a turn ends
+  const prev = useRef(status);
+  useEffect(() => {
+    const was = prev.current; prev.current = status;
+    if (was === status) return;
+    if (status === 'submitted') say(`Sent. ${agent} is thinking.`);
+    else if (status === 'streaming' && was !== 'streaming') say(`${agent} is responding.`);
+    else if (status === 'error') say(`${agent} hit an error.`);
+    else if (status === 'ready' && busyOf(was)) {
+      const q = queueRef.current;
+      if (!q.length) { say(`${agent} finished.`); return; }
+      const [head, ...rest] = q, { id: _id, ...msg } = head;
+      setQueue(rest);
+      void latest.current.onSubmit?.({ ...msg, queued: true });
+    }
+  }, [status, agent, say, setQueue]);
+
+  /* ---- keyboard ---- */
+  const onKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (menu && menu.items.length) {
+      const n = menu.items.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const d = e.key === 'ArrowDown' ? 1 : -1; setMenu({ ...menu, active: (menu.active + d + n) % n }); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(menu.items[menu.active]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); dismissed.current = menu.start; setMenu(null); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); return; }
+    if (e.key === 'Escape' && busy) { e.preventDefault(); stop(); return; }
+    if (e.key === 'ArrowUp' && value === '' && lastSent.current) { e.preventDefault(); setValue(lastSent.current); }
+  }, [menu, pick, submit, busy, stop, value, setValue]);
+
+  const onChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
+    setValue(e.target.value); syncMenu(e.target.value, e.target.selectionStart ?? e.target.value.length);
+  }, [setValue, syncMenu]);
+  const onSelect = useCallback((e: SyntheticEvent<HTMLTextAreaElement>) => {
+    const t = e.currentTarget; syncMenu(t.value, t.selectionStart ?? t.value.length);
+  }, [syncMenu]);
+  const onPaste = useCallback((e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = e.clipboardData?.files;
+    if (files && files.length) { e.preventDefault(); addFiles(files); }
+  }, [addFiles]);
+  const onBlur = useCallback(() => setMenu(null), []);
+
+  /* ---- prop getters ---- */
+  const getInputProps = useCallback(() => ({
+    ref: inputRef,
+    id: ids.input,
+    value,
+    onChange, onKeyDown, onSelect, onPaste, onBlur,
+    disabled: o.disabled,
+    rows: 1,
+    'aria-autocomplete': 'list' as const,
+    'aria-controls': menu ? ids.menu : undefined,
+    'aria-activedescendant': menu && menu.items.length ? ids.option(menu.active) : undefined,
+    'aria-describedby': ids.live,
+  }), [ids, value, onChange, onKeyDown, onSelect, onPaste, onBlur, o.disabled, menu]);
+
+  const getMenuProps = useCallback(() => ({
+    id: ids.menu,
+    role: 'listbox' as const,
+    'aria-label': menu?.trigger.char === '/' ? 'Commands' : 'Mentions',
+  }), [ids, menu]);
+
+  const getOptionProps = useCallback((i: number) => ({
+    id: ids.option(i),
+    role: 'option' as const,
+    'aria-selected': !!menu && menu.active === i,
+    onMouseDown: (e: MouseEvent) => e.preventDefault(),
+    onMouseMove: () => setMenu(m => (m && m.active !== i ? { ...m, active: i } : m)),
+    onClick: () => menu && pick(menu.items[i]),
+  }), [ids, menu, pick]);
+
+  const sendMode: 'send' | 'queue' | 'stop' = busy ? (hasText || ready.length ? 'queue' : 'stop') : 'send';
+  const getSendProps = useCallback(() => ({
+    type: 'button' as const,
+    'aria-label': sendMode === 'stop' ? 'Stop' : sendMode === 'queue' ? 'Queue message' : 'Send',
+    disabled: sendMode === 'stop' ? false : !canSend,
+    onClick: () => (sendMode === 'stop' ? stop() : submit()),
+  }), [sendMode, canSend, stop, submit]);
+
+  const getDropProps = useCallback(() => ({
+    onDragOver: (e: DragEvent) => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); },
+    onDrop: (e: DragEvent) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
+  }), [addFiles]);
+
+  return {
+    ids, status, busy, value, setValue, models: o.models ?? [], accept: o.accept, model, setModel, captain, setCaptain,
+    attachments, addFiles, removeAttachment, queue, removeQueued, editQueued,
+    menu, pick, closeMenu: () => setMenu(null), announcement, say,
+    canSend, sendMode, submit, stop, inputRef,
+    getInputProps, getMenuProps, getOptionProps, getSendProps, getDropProps,
+    focus: () => inputRef.current?.focus(),
+  };
+}
+
+export type ComposerApi = ReturnType<typeof useComposer>;

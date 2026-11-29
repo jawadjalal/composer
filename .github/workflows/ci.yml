@@ -3,15 +3,23 @@ on:
   pull_request:
   push:
     branches: [main]
-concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   react:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: react } }
+    defaults:
+      run:
+        working-directory: react
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: react/package-lock.json }
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: react/package-lock.json
       - run: npm ci
       - name: Styles are generated from the token spec
         run: npm run styles:check
@@ -20,28 +28,92 @@ jobs:
         run: npx vitest run --reporter=default --reporter=json --outputFile=vitest-results.json
       - run: npm run build
       - name: Bundle size budget
-        run: npx size-limit --json | tee size.json && npx size-limit
+        run: npx size-limit --json > size.json; cat size.json; npx size-limit
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
       - name: End-to-end tests (Playwright, axe with contrast)
-        run: npx playwright install --with-deps chromium && npx playwright test
+        run: npx playwright test
       - name: Summary
         if: always()
-        run: |
-          node -e '
-          const fs=require("fs"); const out=[];
-          try { const v=JSON.parse(fs.readFileSync("vitest-results.json","utf8")); out.push(`Unit: ${v.numPassedTests}/${v.numTotalTests} passed`); } catch {}
-          try { const e=JSON.parse(fs.readFileSync("e2e-results.json","utf8")); const s=e.stats; out.push(`E2E: ${s.expected} passed, ${s.unexpected} failed, ${s.flaky} flaky`); } catch {}
-          try { for (const s of JSON.parse(fs.readFileSync("size.json","utf8"))) out.push(`Size ${s.name}: ${(s.size/1024).toFixed(2)} kB gzip`); } catch {}
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.map(l=>"- "+l).join("\n")+"\n"); console.log(out.join("\n"));'
+        run: node scripts/summary.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: composer-proof, path: "react/stills\nreact/*-results.json\nreact/size.json\nreact/test-results" }
+        with:
+          name: composer-proof
+          path: |
+            react/stills
+            react/vitest-results.json
+            react/e2e-results.json
+            react/size.json
+            react/test-results
+
   registry:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with:
+          node-version: 22
       - name: Build the shadcn registry and check it is committed
         run: |
           npx --yes shadcn@2.7.0 build
           git diff --exit-code public/r || (echo "public/r is stale: run npx shadcn@2.7.0 build" && exit 1)
+
+  t3:
+    # A clean clone of the create-t3-app example, timed until the chat route streams a reply.
+    # No dependency cache, so the install is a cold one.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/t3
+    steps:
+      - name: Start the clock
+        working-directory: .
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Install the composer from the registry and check it matches the committed copy
+        run: |
+          (cd ../.. && python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8765/public/r/composer.json >/dev/null && break; sleep 0.5; done
+          npx --yes shadcn@2.7.0 add http://127.0.0.1:8765/public/r/composer.json --yes --overwrite
+          git status --short .
+          git diff --exit-code src/components
+      - run: npx next build
+      - name: Start the app and stream one reply from the chat route
+        run: |
+          npx next start -H 127.0.0.1 -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000 >/dev/null && break; sleep 0.5; done
+          curl -sfN http://127.0.0.1:3000/api/chat -H 'content-type: application/json' \
+            -d '{"messages":[{"id":"m1","role":"user","parts":[{"type":"text","text":"hello"}]}],"model":"morph-dsv41flash-1017"}' \
+            | tee stream.txt | head -c 600
+          grep -q '"type":"text-delta"' stream.txt
+          T1=$(date +%s)
+          echo "CLONE_TO_CHAT=$((T1 - T0))" >> "$GITHUB_ENV"
+          echo "Clean clone to a streamed reply: $((T1 - T0)) s"
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: The chat works in a browser
+        run: npx playwright test
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### create-t3-app example"
+            echo "- Clean clone to a streamed reply: ${CLONE_TO_CHAT:-n/a} s (cold npm ci, registry install, next build, next start, one streamed reply; target under 300 s)"
+            node -e 'try{const e=require("./e2e-results.json").stats;console.log(`- Browser chat: ${e.expected} passed, ${e.unexpected} failed`)}catch{}'
+            node -e 'try{console.log(`- First streamed words in the browser: ${require("./first-token.json").firstTokenMs} ms`)}catch{}'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t3-proof
+          path: |
+            examples/t3/stills
+            examples/t3/e2e-results.json
+            examples/t3/stream.txt
+            examples/t3/next.log
+            examples/t3/test-results
