@@ -1,16 +1,14 @@
 # composer
 
-The input box for agent apps, the conversation above it, and a Captain that plans the work and runs a swarm of agents. Mentions, skills, attachments, voice, a model picker with real provider logos, follow-ups that queue while the agent works, questions the agent can ask, connectors, and a designed state for every edge case. The thread streams replies, tool calls you can open, diffs, questions answered in place and failures with Retry. It works from a 360px phone, where every picker becomes a bottom sheet, to a wide desktop.
+The input box for agent apps, and the conversation above it. The composer is five things: the field, `+` to attach, the model, a Captain switch, and send, which becomes Stop while it works. Status, spend and the plan belong in the thread, which streams replies, tool calls you can open, diffs, questions answered in place, failures with Retry, and the Captain's plan and swarm. It works from a 360px phone, where every picker becomes a bottom sheet, to a wide desktop.
 
 Live demo: https://jawadjalal.com/composer
 
 One JS file, one CSS file, no dependencies. MIT.
 
-![The composer alone on a flat ground, before a task is typed](media/composer-film-hero.jpg)
+![The composer at rest: the field, attach, the model, the Captain switch, send](media/composer.png)
 
-![The playground around the composer: the panel, the Captain posting its plan, the same kit at phone width](media/composer-film-playground.jpg)
-
-The film, 16:9 and 38 seconds: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). The React composer in the T3 family app ([examples/t3](examples/t3)): a task typed with an @security mention and sent, the Captain's plan approved, a swarm of 24 fanning out, the tests back. The model output is a real Morph run replayed at its real speed; [film/](film) has the rig.
+The film, 16:9: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). The React composer in the T3 family app ([examples/t3](examples/t3)): a task typed with an @security mention and sent, the Captain's plan approved, a swarm fanning out, the tests back. The model output is a real Morph run replayed at its real speed; [film/](film) has the rig.
 
 ## Try it
 
@@ -22,9 +20,7 @@ cd composer
 npx serve .
 ```
 
-`index.html` is the playground and a builder. Start from a preset (Captain, Mission, Calm, Editor, Minimal, Dense, Support), shape it in the panel (look, the Captain, parts, lists), watch it at desktop and phone width side by side, put it into any state from the picker under it (the run's twelve states and the composer's own), then copy the code for HTML or React. The link carries the whole config, so you can share what you built. The conversation in the playground is a simulation: scripted demo data, no model is called. `demo.html` shows it on an app screen.
-
-![A swarm of 24 agents in the Mission preset: five lanes, agents working, done and retrying](media/composer-film-swarm.jpg)
+`index.html` is the playground. Set the theme, the accent and the corner radius, put it into any state from the picker under it (the run's states and the composer's own), then copy the code for HTML or React. The conversation in the playground is a simulation: scripted demo data, no model is called. `demo.html` shows it on an app screen.
 
 ## React, in one command
 
@@ -74,10 +70,9 @@ Types are in `kit/composer-kit.d.ts`.
     skills: [{ id: 'review', desc: 'Review the diff' }],
     model: {
       options: [
-        { id: 'opus-5-5', label: 'Opus 5.5', provider: 'Anthropic', context: '1M' },
-        { id: 'gpt-5', label: 'GPT-5', provider: 'OpenAI', context: '400K' },
+        { id: 'opus-5-5', label: 'Opus 5.5', provider: 'Anthropic' },
+        { id: 'gpt-5', label: 'GPT-5', provider: 'OpenAI' },
       ],
-      effort: ['low', 'medium', 'high'],
     },
     runFor: 0, // your backend decides when a turn ends
   });
@@ -123,8 +118,8 @@ What your app receives on send:
   attachments: [{ kind: 'log', name: 'Pasted log', size: '214 lines' }],
   mode: 'send',
   skill: { id: 'review' },
-  model: { id: 'opus-5-5', effort: 'medium' },
-  context: { repo: 'composer-kit', branch: 'main' },
+  model: { id: 'opus-5-5' },
+  captain: true,
   connectors: ['github', 'linear'],
 }
 ```
@@ -137,21 +132,15 @@ Every key is optional. Anything you leave out keeps the default, and `false` rem
 |---|---|
 | `look.theme` | `'light'`, `'dark'` or `'auto'` |
 | `look.accent` | Accent colour for tokens and progress |
-| `look.send` | `'inline'` (end of the model row), `'notch'` (cut into the corner) or `'round'` |
-| `look.density` | `'regular'` or `'compact'` |
 | `look.radius` | Corner radius of the shell in px; inner parts step down from it |
-| `look.glass` | 0 to 1: how much the shell and menus frost what is behind them |
-| `look.depth` | 0 to 1: how deep the field, pickers and tray sit |
-| `look.width`, `look.placeholder` | Width in px and the empty-field text |
+| `look.width`, `look.placeholder` | Width in px and the empty-field text ("Ask the Captain"; "Add to the task" while it works) |
 | `triggers` | The mention and skill characters (`@` and `/` by default), or `false` |
 | `mentions` | Files, and optionally agents and people, for `@` |
 | `skills` | The list for `/` |
-| `attachments` | Images, files, pasted logs (from N lines), screen recording, `maxMB`, and your `upload(file)` |
-| `voice` | Tap to record or hold to talk; pass `transcribe(blob)` for your own speech-to-text |
-| `model` | Options grouped by provider, `effort` levels, `search`, and `custom` endpoints |
-| `queue` | While a turn runs, Enter queues follow-ups that can be edited, reordered, sent now or removed |
-| `questions` | Lets `composer.ask()` dock a question card above the input |
-| `context` | The context row's slots (repo and branch by default); a slot can depend on another |
+| `attachments` | Images, files, pasted logs (from N lines), `maxMB`, and your `upload(file)` |
+| `model` | The picker shows the model's name; its list groups options by provider, with `search` and `custom` endpoints |
+| `captain` | The Captain switch: `true` (on, the default), `{ on: false }` (shown off) or `false` (no switch) |
+| `queue` | With the Captain off, Enter queues follow-ups while a turn runs; they can be edited, reordered, sent now or removed |
 | `plus` | The `+` menu: connectors with their status, and recent files |
 | `onConnect` | Runs your sign-in when a connector needs one |
 | `runFor` | How long a demo turn runs; `0` means you end it with `finish()` or `setBusy(false)` |
@@ -162,8 +151,7 @@ The playground writes this config for you.
 
 Each edge case has its own state, set from your app:
 
-- `setBusy(on)`, `finish()`, `stop()`: a turn is running; follow-ups queue
-- `ask(questions)`: numbered options, typed answers, Skip, and paging, resolving with the answers
+- `setBusy(on)`, `finish()`, `stop()`: a turn is running; send is Stop, and what you add goes to the task
 - `setOffline(on)`: messages wait and send when you are back
 - `limit(seconds)`: rate limited, with a countdown
 - `setDisabled(on, reason)`: paused, with the draft kept
@@ -183,10 +171,10 @@ Each edge case has its own state, set from your app:
 
 ## The Captain and its swarm
 
-Set `captain` and the composer sends to a lead instead of one agent. A Captain control sits by the model picker: who leads (the Captain or one agent), the swarm size (6, 12 or 24), autonomy (ask me, on risk, full send), a budget cap, and which kinds of agent it may use. The payload carries all of it, and a meter by the model picker shows tokens and spend.
+The Captain switch is on by default: the composer sends to a lead that plans the work and decides how many agents to run. Off, one agent takes it. `payload.captain` says which.
 
 ```js
-const composer = ComposerKit.create('#composer', { captain: { size: 12, autonomy: 'risk', budget: 2 }, meter: {} });
+const composer = ComposerKit.create('#composer', { captain: true });
 thread.bind(composer, async (p) => {
   const cap = thread.agent({ label: 'Captain', type: 'captain' });
   await cap.reason('Settings is nine screens on one token file…');       // streams dimmed, folds to "Thought for 3s"
@@ -208,19 +196,18 @@ Your app runs the agents; the kit draws them. Everything in the playground's swa
 
 ## Every state, as a fixture
 
-The playground's state picker (and `?state=` in the URL) shows any of twelve states, scripted: empty, thinking, planning, delegating, waiting on agents, reviewing, done, error and retry, queued, question, conflict, offline. Try `index.html?state=conflict`.
+The playground's state picker (and `?state=` in the URL) shows any of eleven states, scripted: empty, thinking, planning, delegating, waiting on agents, reviewing, done, error and retry, queued, conflict, offline. Try `index.html?state=conflict`.
 
 ## Keyboard
 
-Enter or ⌘Enter sends. ↑ in an empty field brings back your last message. Esc stops a running turn. Every control works from the keyboard: Tab reaches the field and then the toolbar, menus take arrows and Enter, the Captain panel takes Tab and Escape, a digit answers a question, and focus returns to the control that opened a menu. A pasted link becomes a card (GitHub PRs and Linear issues read their own titles; pass `unfurl` to fill it yourself), and a dropped text file shows its first line.
+Enter or ⌘Enter sends. ↑ in an empty field brings back your last message. Esc stops a running turn. Every control works from the keyboard: Tab reaches the field and then the toolbar, menus take arrows and Enter, the Captain switch takes Enter and Space, a digit answers a question in the thread, and focus returns to the control that opened a menu. A pasted link becomes a card (GitHub PRs and Linear issues read their own titles; pass `unfurl` to fill it yourself), and a dropped text file shows its first line.
 
 ## Phones
 
 At 560px and under:
 
-- the model picker, the Captain control, the + menu and the context pickers open as bottom sheets;
-- every control, row and answer is at least 44px;
-- the playground's panel becomes a sheet that never grows past the screen.
+- the model picker and the + menu open as bottom sheets;
+- every control, row and answer is at least 44px.
 
 The full API, events and keyboard behaviour are in [kit/README.md](kit/README.md).
 
