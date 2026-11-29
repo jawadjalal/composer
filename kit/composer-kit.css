@@ -561,6 +561,7 @@
 }
 
 /* ---------- the Captain switch ---------- */
+.ck-ctl.ck-cap{margin-left:4px}
 .ck-cap[aria-pressed="false"]{color:var(--ck-ink-3)}
 .ck-cap[aria-pressed="false"] .ck-gl{opacity:.55}
 .ck-ctl.ck-cap .ic .ck-gl{width:14px;height:14px}
