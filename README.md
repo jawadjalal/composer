@@ -1,6 +1,6 @@
 # composer
 
-The input box for agent apps, and the conversation above it. Mentions, skills, attachments, voice, a model picker with real provider logos, follow-ups that queue while the agent works, questions the agent can ask, connectors, and a designed state for every edge case. The thread streams replies, tool calls you can open, diffs, questions answered in place and failures with Retry. It works from a 360px phone, where every picker becomes a bottom sheet, to a wide desktop.
+The input box for agent apps, the conversation above it, and a Captain that plans the work and runs a swarm of agents. Mentions, skills, attachments, voice, a model picker with real provider logos, follow-ups that queue while the agent works, questions the agent can ask, connectors, and a designed state for every edge case. The thread streams replies, tool calls you can open, diffs, questions answered in place and failures with Retry. It works from a 360px phone, where every picker becomes a bottom sheet, to a wide desktop.
 
 Live demo: https://jawadjalal.com/composer
 
@@ -8,9 +8,9 @@ One JS file, one CSS file, no dependencies. MIT.
 
 ![The composer: a skill, a file mention, a pasted log and screenshot, a branch switch and send, then the same in dark](media/composer-demo.gif)
 
-![The thread above the composer: a read and a search, a diff, a failed test run with Retry](media/composer-transcript-thread.jpg)
+![The Captain fans a plan out to a swarm of 24 agents: lanes of agents working, done and retrying](media/composer-swarm-board.jpg)
 
-Full quality: [composer-transcript-16x9.mp4](media/composer-transcript-16x9.mp4) (the thread, 16:9) · [composer-demo.mp4](media/composer-demo.mp4) · [playground-demo.mp4](media/playground-demo.mp4)
+Full quality: [composer-swarm-16x9.mp4](media/composer-swarm-16x9.mp4) (the Captain and its swarm, 16:9) · [composer-transcript-16x9.mp4](media/composer-transcript-16x9.mp4) (the thread, 16:9) · [composer-demo.mp4](media/composer-demo.mp4) · [playground-demo.mp4](media/playground-demo.mp4)
 
 ## Try it
 
@@ -22,20 +22,34 @@ cd composer
 npx serve .
 ```
 
-`index.html` is the playground. Shape the composer in the panel (look, parts, lists), put it into each state from the row under it (working, questions, offline, rate limited, failed upload, too large, many files, long text, paused), then copy the code for HTML or React. `demo.html` shows it on an app screen.
+`index.html` is the playground and a builder. Start from a preset (Captain, Mission, Calm, Editor, Minimal, Dense, Support), shape it in the panel (look, the Captain, parts, lists), watch it at desktop and phone width side by side, put it into each state from the row under it, then copy the code for HTML or React. The link carries the whole config, so you can share what you built. The conversation in the playground is a simulation: scripted demo data, no model is called. `demo.html` shows it on an app screen.
 
 ![Someone using the playground: theme, accent, radius and glass, voice and the context row, connectors, the model picker, then copy code](media/playground-demo.gif)
 
 ## Install
 
-Copy `kit/composer-kit.js` and `kit/composer-kit.css` into your project, or load them from jsDelivr:
+From GitHub (it is not on npm):
+
+```sh
+npm i github:jawadjalal/composer
+```
+
+```ts
+import 'composer-kit';                    // sets window.ComposerKit
+import 'composer-kit/composer-kit.css';
+import type { ComposerConfig, Payload } from 'composer-kit';
+```
+
+The React export in the playground is built this way; it was checked to typecheck and build in a fresh Vite React project.
+
+Or copy `kit/composer-kit.js` and `kit/composer-kit.css` into your project, or load them from jsDelivr:
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jawadjalal/composer@main/kit/composer-kit.css">
 <script src="https://cdn.jsdelivr.net/gh/jawadjalal/composer@main/kit/composer-kit.js"></script>
 ```
 
-It is not on npm yet. Types are in `kit/composer-kit.d.ts`.
+Types are in `kit/composer-kit.d.ts`.
 
 ## Use
 
@@ -157,11 +171,44 @@ Each edge case has its own state, set from your app:
 - **Failures** say what went wrong and that nothing changed, with Retry.
 - **Scrolling**: read further up and it stays put, and a black circle takes you back to the latest message.
 
+## The Captain and its swarm
+
+Set `captain` and the composer sends to a lead instead of one agent. A Captain control sits by the model picker: who leads (the Captain or one agent), the swarm size (6, 12 or 24), autonomy (ask me, on risk, full send), a budget cap, and which kinds of agent it may use. The payload carries all of it, and a meter by the model picker shows tokens and spend.
+
+```js
+const composer = ComposerKit.create('#composer', { captain: { size: 12, autonomy: 'risk', budget: 2 }, meter: {} });
+thread.bind(composer, async (p) => {
+  const cap = thread.agent({ label: 'Captain', type: 'captain' });
+  await cap.reason('Settings is nine screens on one token file…');       // streams dimmed, folds to "Thought for 3s"
+  await cap.plan([{ title: 'Move every colour to tokens', type: 'build', agents: [{ id: 'agent-1', type: 'build' }] }]);
+  await cap.swarm();                                                        // agents start in a ripple, work, finish, fail and retry
+  await cap.merge({ text: 'Merging 12 results.', conflict });               // two agents disagree: one question for you
+  cap.done(); composer.finish();
+});
+```
+
+- **States**: the Captain thinks, plans, delegates, waits on agents, reviews, merges and finishes, each with its own small pixel motion, not a spinner.
+- **The board**: each task is a lane of agent cells with the agent's mark. Cells pulse while they work and settle with a check, a cross or a retry, and the header keeps a live count ("14 working · 6 done · 1 failed, retrying"). Click an agent to read its log in the lane.
+- **Density**: `calm` (small dots), `standard`, or `mission` (a dark, mono board) for 24 agents at a glance.
+- **Routing**: a message sent while the swarm runs goes to the Captain, which hands it to an agent; `@agent-3` reaches one agent and `@swarm` all of them.
+- **Two agents at once**: `thread.pair(a, b)` runs two turns side by side, and `thread.handoff(from, to, text)` passes the work on.
+- **At scale**: past 64 agents the board stops drawing a button per agent and paints each lane on one canvas. Only lanes on screen repaint, the counts carry the overview, and a click or the arrow keys plus Enter open any one agent. Measured on a 2-vCPU box in headless Chromium with no GPU, 1,000 agents cost 3.4 ms of main-thread work per frame (0.8 ms of it script) and ran at 47.5 fps. The same box runs 24 agents at 56.5 fps, so its software raster is the ceiling there. One button per agent at 1,000 costs 18.6 ms a frame and 9,140 DOM nodes; the canvas board uses 150.
+
+Your app runs the agents; the kit draws them. Everything in the playground's swarm is scripted demo data.
+
+## Every state, as a fixture
+
+The playground's state picker (and `?state=` in the URL) shows any of twelve states, scripted: empty, thinking, planning, delegating, waiting on agents, reviewing, done, error and retry, queued, question, conflict, offline. Try `index.html?state=conflict`.
+
+## Keyboard
+
+Enter or ⌘Enter sends. ↑ in an empty field brings back your last message. Esc stops a running turn. Every control works from the keyboard: Tab reaches the field and then the toolbar, menus take arrows and Enter, the Captain panel takes Tab and Escape, a digit answers a question, and focus returns to the control that opened a menu. A pasted link becomes a card (GitHub PRs and Linear issues read their own titles; pass `unfurl` to fill it yourself), and a dropped text file shows its first line.
+
 ## Phones
 
 At 560px and under:
 
-- the model picker, the + menu and the context pickers open as bottom sheets;
+- the model picker, the Captain control, the + menu and the context pickers open as bottom sheets;
 - every control, row and answer is at least 44px;
 - the playground's panel becomes a sheet that never grows past the screen.
 

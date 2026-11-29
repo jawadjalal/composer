@@ -702,6 +702,9 @@
     function closeMenu() {
       if (!menu.open) return;
       menu.open = false;
+      // focus was inside the menu (its search box or a panel control): give it back to the control that opened it
+      const back2 = menuEl.contains(document.activeElement) ? (menu.opener && menu.opener.isConnected ? menu.opener : field) : null;
+      if (back2) back2.focus({ preventScroll: true });
       if (menuEl.classList.contains('sheet')) {
         scrimTo(false); const h = menuEl.offsetHeight;
         tween(240, t => { menuEl.style.transform = `translateY(${lerp(0, h, t)}px)`; }, ease.inOut, () => { if (!menu.open) { menuEl.classList.remove('on', 'sheet'); menuEl.style.transform = ''; } });
@@ -1171,6 +1174,7 @@
 
     /* ---------- the Captain: one lead that plans and fans the work out to a swarm ---------- */
     const AUTO = { ask: ['Ask me', 'Asks before each step that writes'], risk: ['On risk', 'Asks only before deletes, deploys and spend'], full: ['Full send', 'Never stops to ask; you can still stop it'] };
+    const nlab = n => n >= 1000 ? (n / 1000) + 'k' : String(n);
     const usd = v => v >= 10 ? '$' + Math.round(v) : '$' + (+v).toFixed(2).replace(/\.00$/, '');
     function capLabel() {
       const b = ck.querySelector('[data-k="captain"]'); if (!b || !S.cap) return;
@@ -1179,7 +1183,7 @@
       if (!ic.innerHTML) ic.innerHTML = html; else swapIcon(b, html);
       const v = b.querySelector('.v > span'), lab = on ? 'Captain' : 'One agent';
       if (v.textContent && v.textContent !== lab) roll(b, lab); else v.textContent = lab;
-      const n = b.querySelector('.n'); n.hidden = !on; if (on) digits(n, '×' + S.cap.size);
+      const n = b.querySelector('.n'); n.hidden = !on; if (on) digits(n, '×' + nlab(S.cap.size));
       b.setAttribute('aria-label', on ? `Captain, ${S.cap.size} agents, ${AUTO[S.cap.autonomy][0]}, budget ${usd(S.cap.budget)}` : 'One agent');
     }
     function capSet(k, v) {
@@ -1194,18 +1198,20 @@
       box.innerHTML = `
         <div class="ck-cr"><span class="l">Lead</span>${seg('on', [[true, 'Captain'], [false, 'One agent']], 'Lead')}</div>
         <div class="ck-capb"${T.on ? '' : ' hidden'}>
-          <div class="ck-cr"><span class="l">Swarm</span>${seg('size', (K.sizes || [6, 12, 24]).map(n => [n, String(n)]), 'Swarm size')}</div>
+          <div class="ck-cr"><span class="l">Swarm</span>${seg('size', (K.sizes || [6, 12, 24]).map(n => [n, nlab(n)]), 'Swarm size')}</div>
           <div class="ck-cr two"><span class="l">Autonomy</span>${seg('autonomy', Object.keys(AUTO).map(k => [k, AUTO[k][0]]), 'Autonomy')}<span class="d">${esc(AUTO[T.autonomy][1])}</span></div>
           <div class="ck-cr two"><span class="l">Budget</span>${seg('budget', (K.budgets || [1, 2, 5]).map(n => [n, usd(n)]), 'Budget cap')}<span class="d">${S.spend.usd ? `${usd(S.spend.usd)} spent so far, stops at ${usd(T.budget)}` : `Stops and asks at ${usd(T.budget)}`}</span></div>
           <div class="ck-ch">Agents it may use</div>
           <div class="ck-ctypes">${types.map(t => `<button type="button" class="ck-ct" data-t="${esc(t)}" role="switch" aria-checked="${T.types.includes(t)}">${mark({ id: t, kind: 'agent', glyph: (TYPES[t] || {}).glyph, color: (TYPES[t] || {}).color }, 14)}<span class="lab">${esc(typeLabel(t))}</span><span class="ck-sw${T.types.includes(t) ? ' on' : ''}"><i></i></span></button>`).join('')}</div>
         </div>`;
-      box.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('mousedown', e => {
+      box.querySelectorAll('[data-ck]').forEach(b => b.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
-        const k = b.dataset.ck, raw = b.dataset.v, v = k === 'on' ? raw === 'true' : k === 'autonomy' ? raw : +raw;
+        const kb = !e.detail, k = b.dataset.ck, raw = b.dataset.v, v = k === 'on' ? raw === 'true' : k === 'autonomy' ? raw : +raw;
         capSet(k, v); say(k === 'on' ? (v ? 'Captain leads, with a swarm' : 'One agent') : k === 'size' ? `Swarm of ${v}` : k === 'budget' ? `Budget ${usd(v)}` : AUTO[v][0]);
+        // the panel re-rendered: keep keyboard focus on the same control
+        if (kb) { const nb = menuEl.querySelector(`[data-ck="${k}"][data-v="${CSS.escape(String(v))}"]`); if (nb) nb.focus(); }
       }));
-      box.querySelectorAll('.ck-ct').forEach(b => b.addEventListener('mousedown', e => {
+      box.querySelectorAll('.ck-ct').forEach(b => b.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
         const t = b.dataset.t, has = T.types.includes(t);
         if (has && T.types.length === 1) { say('The Captain needs at least one kind of agent'); return; }
@@ -1213,7 +1219,9 @@
         S.cap.types = has ? T.types.filter(x => x !== t) : T.types.concat(t);
         emit('captain', { ...S.cap, types: S.cap.types.slice() }); emit('change', payload()); say(`${typeLabel(t)} agents ${has ? 'off' : 'on'}`);
       }));
-      box.addEventListener('mousedown', e => e.stopPropagation());
+      box.addEventListener('mousedown', e => { e.stopPropagation(); if (e.target.closest('button')) e.preventDefault(); });
+      // keyboard: Tab moves through the panel, Escape closes it and returns to the Captain control
+      box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const o = menu.opener; closeMenu(); if (o) o.focus(); } });
       el.appendChild(box);
     }
     // the meter: tokens and spend by the model picker; it warns near the cap and turns red past it
@@ -1293,7 +1301,7 @@
       field.addEventListener('keydown', e => {
         if (e.isComposing || e.keyCode === 229 || S.composing) return;
         if (rec) { if (e.key === 'Enter') { e.preventDefault(); stopVoice(true); } else if (e.key === 'Escape') { e.preventDefault(); stopVoice(false); } else if (!e.metaKey && !e.ctrlKey) e.preventDefault(); return; }
-        if (S.lifting && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return; }
+        if (S.lifting && !e.metaKey && !e.ctrlKey && e.key !== 'Escape') { e.preventDefault(); return; }
         if (menu.open && menuKeys(e)) return;
         if (S.asking && askKeys(e)) return;
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (e.altKey && S.target && C.ping && C.ping.modes.includes('steer')) { S.mode = 'steer'; pingLabel(); } submit(); return; }
@@ -1357,7 +1365,11 @@
         onPick: it => { closeMenu(); setModel(it.id); say(`Model ${it.label}`); },
       }));
       const capBtn = ck.querySelector('[data-k="captain"]');
-      if (capBtn) capBtn.addEventListener('click', () => toggle(capBtn, { kind: 'captain', groups: [], panel: 'captain', title: 'Captain', onPick: () => {} }));
+      if (capBtn) capBtn.addEventListener('click', e => {
+        toggle(capBtn, { kind: 'captain', groups: [], panel: 'captain', title: 'Captain', onPick: () => {} });
+        // opened from the keyboard: focus goes into the panel, on the control that is on
+        if (!e.detail && menu.open && menu.kind === 'captain') { const f = menuEl.querySelector('.ck-capp .on') || menuEl.querySelector('.ck-capp button'); if (f) f.focus(); }
+      });
       if (pingBtn) pingBtn.addEventListener('click', () => toggle(pingBtn, {
         kind: 'ping', checked: S.mode,
         groups: [{ label: S.target ? (S.target.status === 'running' ? `${S.target.label} is running` : `How ${S.target.label} gets it`) : '', items: C.ping.modes.map(m => ({ id: m, label: MODE_LABEL[m] })) }],
@@ -1696,7 +1708,7 @@
     t.className = 'ck ckt';
     const themeOf = v => v === 'auto' ? (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : v;
     t.dataset.theme = themeOf(O.theme);
-    t.innerHTML = `<div class="ckt-scroll" role="log" aria-label="Conversation"><div class="ckt-list"></div></div>` +
+    t.innerHTML = `<div class="ckt-scroll" role="log" aria-label="Conversation"><div class="ckt-list" data-empty="${esc(O.empty || '')}"></div></div>` +
       `<button type="button" class="ckt-jump" aria-label="Jump to the latest message" hidden>${G.up}</button>`;
     hostEl.appendChild(t);
     const sc = t.querySelector('.ckt-scroll'), list = t.querySelector('.ckt-list'), jump = t.querySelector('.ckt-jump');
@@ -1761,6 +1773,100 @@
       const alive = () => my === gen;
       const secs = ms => `${Math.max(1, Math.round(ms / 1000))}s`;
       const group = () => { const l = body.lastElementChild; if (l && l.classList.contains('ckt-tools')) return l; const g = div('ckt-tools'); body.appendChild(g); enter(g, 4); return g; };
+      // past ~64 agents the board stops drawing a button per agent: each lane paints its agents onto one canvas,
+      // only lanes on screen repaint, the counts carry the overview, and a click or the arrow keys drill into one agent
+      function fieldSwarm(so, total) {
+        turn.state('delegating');
+        board.classList.add('is-field');
+        const head = board.querySelector('.ckt-bh'), cnt = head.querySelector('.c');
+        head.querySelector('.t').textContent = 'Swarm';
+        head.querySelector('.n').textContent = `${lanes.length} tasks · ${total.toLocaleString('en')} agents`;
+        const N = { wait: total, start: 0, work: 0, done: 0, fail: 0 };
+        const CS = 7, GAP = 2, P = CS + GAP, cs = getComputedStyle(board);
+        const ink = cs.getPropertyValue('--ck-ink').trim() || '#111214';
+        let tallyAt = 0, live = true, left = total, n = 0, settle = null;
+        const stagger = so.stagger || Math.max(1, Math.min(55, 2600 / total));
+        const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => es.forEach(e => { e.target._lane.vis = e.isIntersecting; if (e.isIntersecting) e.target._lane.dirty = true; })) : null;
+        const set = (ag, s) => { N[ag.s]--; N[s]++; ag.s = s; ag.lane.dirty = true; ag.lane.work += (s === 'work' || s === 'start' ? 1 : 0) - (ag.was === 'work' || ag.was === 'start' ? 1 : 0); ag.was = s; if (ag.open) paintAgent(ag); };
+        const fmt = v => v.toLocaleString('en');
+        const tally = now => {
+          const bits = [], w = N.work + N.start;
+          if (w) bits.push(`${fmt(w)} working`); if (N.done) bits.push(`${fmt(N.done)} done`); if (N.fail) bits.push(`${fmt(N.fail)} failed, retrying`); if (N.wait && !w) bits.push(`${fmt(N.wait)} waiting`);
+          cnt.textContent = bits.join(' · '); tallyAt = now;
+        };
+        const open = (l, ag) => {
+          const d = l.el.querySelector('.ckt-ad');
+          if (l.openAg === ag) { ag.open = false; l.openAg = null; slide(d, false, 240); }
+          else { if (l.openAg) l.openAg.open = false; l.openAg = ag; ag.open = true; paintAgent(ag); if (d.hidden) slide(d, true, 300); }
+          l.dirty = true;
+        };
+        lanes.forEach(l => {
+          l.el.querySelector('.cells').remove();
+          const w = div('ckt-fw'), cv = document.createElement('canvas');
+          cv.tabIndex = 0; cv.setAttribute('role', 'grid'); cv.setAttribute('aria-label', `${l.task.title}: ${(l.task.agents || []).length} agents. Arrow keys move, Enter opens one.`);
+          w.appendChild(cv); l.el.querySelector('.ckt-lr').after(w);
+          l.cv = cv; l.ctx = cv.getContext('2d'); l.vis = true; l.dirty = true; l.work = 0; l.kb = -1; cv._lane = l; if (io) io.observe(cv);
+          l.agents = (l.task.agents || []).map((a, i) => ({ ...a, s: 'wait', was: 'wait', lane: l, i, log: a.log || [], col: typeColor(a.type), ph: (i * 0.37) % 1 }));
+          const size = () => {
+            const W = Math.max(P, w.clientWidth), cols = Math.max(1, Math.floor((W + GAP) / P)), rows = Math.ceil(l.agents.length / cols), dpr = Math.min(2, root.devicePixelRatio || 1);
+            l.cols = cols; cv.width = Math.round(W * dpr); cv.height = Math.round((rows * P - GAP) * dpr);
+            cv.style.width = W + 'px'; cv.style.height = (rows * P - GAP) + 'px'; l.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); l.dirty = true;
+          };
+          size(); l.size = size;
+          const at = e => { const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / P), y = Math.floor((e.clientY - r.top) / P); return x < l.cols ? l.agents[y * l.cols + x] : null; };
+          cv.addEventListener('click', e => { const ag = at(e); if (ag) { l.kb = ag.i; open(l, ag); } });
+          cv.addEventListener('mousemove', e => { const ag = at(e); cv.style.cursor = ag ? 'pointer' : ''; cv.title = ag ? `${ag.id}, ${typeLabel(ag.type)}, ${CELL_WORD[ag.s]}` : ''; });
+          cv.addEventListener('keydown', e => {
+            const mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: l.cols, ArrowUp: -l.cols }[e.key];
+            if (mv) { e.preventDefault(); l.kb = Math.max(0, Math.min(l.agents.length - 1, (l.kb < 0 ? 0 : l.kb + mv))); l.dirty = true; const ag = l.agents[l.kb]; cv.setAttribute('aria-label', `${ag.id}, ${typeLabel(ag.type)}, ${CELL_WORD[ag.s]}`); }
+            else if ((e.key === 'Enter' || e.key === ' ') && l.kb >= 0) { e.preventDefault(); open(l, l.agents[l.kb]); }
+          });
+          cv.addEventListener('blur', () => { l.dirty = true; });
+        });
+        const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => lanes.forEach(l => l.size && l.size())) : null;
+        if (ro) ro.observe(board);
+        const paint = now => {
+          if (!alive() || !live) { tickers.delete(paint); if (io) io.disconnect(); if (ro) ro.disconnect(); return; }
+          for (const l of lanes) {
+            // state changes paint at once; the working pulse (a 520 ms sine) repaints at 30 Hz, which reads the same at half the raster
+            if (!l.vis || !(l.dirty || (l.work && now - (l.at || 0) > 32))) continue;
+            l.at = now;
+            const c = l.ctx, cols = l.cols, focus = document.activeElement === l.cv;
+            c.clearRect(0, 0, l.cv.width, l.cv.height);
+            for (const ag of l.agents) {
+              const x = (ag.i % cols) * P, y = Math.floor(ag.i / cols) * P, s = ag.s;
+              if (s === 'wait') { c.globalAlpha = .1; c.fillStyle = ink; }
+              else if (s === 'fail') { c.globalAlpha = 1; c.fillStyle = '#C4321F'; }
+              else if (s === 'done') { c.globalAlpha = 1; c.fillStyle = ag.col; }
+              else { c.globalAlpha = s === 'start' ? .3 : .38 + .42 * (.5 + .5 * Math.sin((now / 520 + ag.ph) * Math.PI * 2)); c.fillStyle = ag.col; }
+              c.fillRect(x, y, CS, CS);
+              if (ag.open || (focus && ag.i === l.kb)) { c.globalAlpha = 1; c.fillStyle = ink; c.fillRect(x + 2, y + 2, CS - 4, CS - 4); }
+            }
+            c.globalAlpha = 1; l.dirty = false;
+            const m = l.el.querySelector('.m'), d = l.agents.filter(a => a.s === 'done').length;
+            if (l.shown !== d) { l.shown = d; m.innerHTML = `<span class="ckt-x">${fmt(d)}/${fmt(l.agents.length)}</span>`; }
+            if (d === l.agents.length && !l.el.classList.contains('is-done')) { l.el.classList.add('is-done'); l.el.querySelector('.k').innerHTML = G.check; }
+          }
+          if (now - tallyAt > 120) tally(now);
+        };
+        tickers.add(paint);
+        return new Promise(res => {
+          lanes.forEach((l, li) => l.agents.forEach(ag => {
+            const t = stagger * n++ + li * 90;
+            after(t, () => {
+              set(ag, 'start');
+              after(260, () => { set(ag, 'work'); if (!settle) settle = turn.state('waiting') || 1; });
+              const finish = () => {
+                if (ag.fail && !ag.retried) { set(ag, 'fail'); ag.retried = true; after(ag.retryMs || 1100, () => { set(ag, 'work'); after(ag.ms2 || 900, finish); }); return; }
+                set(ag, 'done');
+                if (!--left) after(240, () => { tally(clock.now()); turn.state('reviewing'); res(); });
+              };
+              after(260 + (ag.ms || 2000), finish);
+            });
+          }));
+          follow();
+        });
+      }
       const turn = {
         el: n,
         // the header says it is thinking, with the seconds; when it is done it keeps how long it took
@@ -1937,6 +2043,8 @@
         // the swarm: every task gets its agents, they start in a ripple, work, and finish, fail or retry on their own clocks
         swarm(so = {}) {
           if (!board) return Promise.resolve();
+          const all0 = lanes.reduce((n, l) => n + (l.task.agents || []).length, 0);
+          if (all0 > (so.fieldAt || O.fieldAt || 64)) return fieldSwarm(so, all0);
           turn.state('delegating');
           const head = board.querySelector('.ckt-bh'), cnt = head.querySelector('.c');
           head.querySelector('.t').textContent = 'Swarm';

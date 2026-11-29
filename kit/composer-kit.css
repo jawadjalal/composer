@@ -643,9 +643,11 @@
 .ckt-conf.is-settled{background:transparent;box-shadow:none;padding:4px 0 0}
 .ckt-conf.is-settled .ckt-ask,.ckt-conf.is-settled .ckt-cft{display:none}
 @media (max-width:560px){
-  .ckt-lr{flex-wrap:wrap;row-gap:6px}
-  .ckt-lr .tt{max-width:none;flex:1}
-  .ckt-lr .cells{flex-basis:100%;justify-content:flex-start;padding-left:28px}
+  .ckt-lr{display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-areas:"k tt m" ". cells cells";column-gap:10px;row-gap:6px;padding:8px 10px}
+  .ckt-lr .k{grid-area:k}
+  .ckt-lr .tt{grid-area:tt;max-width:none}
+  .ckt-lr .m{grid-area:m}
+  .ckt-lr .cells{grid-area:cells;justify-content:flex-start}
   .ckt .ckt-cell{width:26px;height:26px}
   .ckt-board.d-calm .ckt-cell{width:12px;height:12px}
   .ckt-cmp{grid-template-columns:1fr}
@@ -716,3 +718,11 @@
   .ck-busy .bstop{display:none}
   .ck-busy{padding:0 4px}
 }
+
+/* ---------- the swarm at scale: one canvas per lane (0.5) ---------- */
+.ckt-fw{margin:0 10px 10px 38px;min-width:0}
+.ckt-fw canvas{display:block;outline:none;border-radius:2px}
+.ckt-board.is-field .ckt-lr .tt{max-width:none;flex:1}
+
+/* an empty thread says what to do, quietly, where the first message will land */
+.ckt-list:empty::before{content:attr(data-empty);display:block;padding:0 2px 6px;font-size:13.5px;line-height:1.5;color:var(--ck-ink-3)}
