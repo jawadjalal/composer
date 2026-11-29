@@ -6,11 +6,11 @@ Live demo: https://jawadjalal.com/composer
 
 One JS file, one CSS file, no dependencies. MIT.
 
-![The composer: a skill, a file mention, a pasted log and screenshot, a branch switch and send, then the same in dark](media/composer-demo.gif)
+![The composer alone on a flat ground, before a task is typed](media/composer-film-hero.jpg)
 
-![The Captain fans a plan out to a swarm of 24 agents: lanes of agents working, done and retrying](media/composer-swarm-board.jpg)
+![The playground around the composer: the panel, the Captain posting its plan, the same kit at phone width](media/composer-film-playground.jpg)
 
-Full quality: [composer-swarm-16x9.mp4](media/composer-swarm-16x9.mp4) (the Captain and its swarm, 16:9) · [composer-transcript-16x9.mp4](media/composer-transcript-16x9.mp4) (the thread, 16:9) · [composer-demo.mp4](media/composer-demo.mp4) · [playground-demo.mp4](media/playground-demo.mp4)
+The film, 16:9 and 40 seconds: [composer-film-16x9.mp4](media/composer-film-16x9.mp4). It starts on the composer alone, a task is typed and sent, the playground opens out around it while the Captain thinks, a preset restyles the page mid-run, a swarm of 24 fans out, one merge question, then the React export.
 
 ## Try it
 
@@ -22,9 +22,9 @@ cd composer
 npx serve .
 ```
 
-`index.html` is the playground and a builder. Start from a preset (Captain, Mission, Calm, Editor, Minimal, Dense, Support), shape it in the panel (look, the Captain, parts, lists), watch it at desktop and phone width side by side, put it into each state from the row under it, then copy the code for HTML or React. The link carries the whole config, so you can share what you built. The conversation in the playground is a simulation: scripted demo data, no model is called. `demo.html` shows it on an app screen.
+`index.html` is the playground and a builder. Start from a preset (Captain, Mission, Calm, Editor, Minimal, Dense, Support), shape it in the panel (look, the Captain, parts, lists), watch it at desktop and phone width side by side, put it into any state from the picker under it (the run's twelve states and the composer's own), then copy the code for HTML or React. The link carries the whole config, so you can share what you built. The conversation in the playground is a simulation: scripted demo data, no model is called. `demo.html` shows it on an app screen.
 
-![Someone using the playground: theme, accent, radius and glass, voice and the context row, connectors, the model picker, then copy code](media/playground-demo.gif)
+![A swarm of 24 agents in the Mission preset: five lanes, agents working, done and retrying](media/composer-film-swarm.jpg)
 
 ## Install
 
