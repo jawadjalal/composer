@@ -1,0 +1,19 @@
+{
+  "name": "composer-kit",
+  "version": "0.5.0",
+  "description": "The input box for agent apps: a composer, the thread above it, and a Captain that runs a swarm. One JS file, one CSS file, no dependencies.",
+  "license": "MIT",
+  "homepage": "https://jawadjalal.com/composer",
+  "repository": { "type": "git", "url": "git+https://github.com/jawadjalal/composer.git" },
+  "main": "kit/composer-kit.js",
+  "types": "kit/composer-kit.d.ts",
+  "exports": {
+    ".": { "types": "./kit/composer-kit.d.ts", "default": "./kit/composer-kit.js" },
+    "./composer-kit.css": "./kit/composer-kit.css",
+    "./composer-kit.js": "./kit/composer-kit.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["kit/composer-kit.js", "kit/composer-kit.css", "kit/composer-kit.d.ts", "kit/README.md", "kit/BRANDS.md", "LICENSE"],
+  "sideEffects": true,
+  "keywords": ["composer", "prompt", "agent", "chat", "input", "swarm"]
+}
