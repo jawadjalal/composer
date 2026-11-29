@@ -7,6 +7,10 @@
   --captain-radius-chip: max(2px, calc(var(--captain-radius) - 7px));
   --captain-radius-menu: max(4px, calc(var(--captain-radius) - 1px));
   --captain-blur: calc(var(--captain-glass) * 24px);
+  /* send at rest, and the ink block under the pointer or keyboard focus; derived here so a theme set on any ancestor reaches them */
+  --captain-send-quiet: color-mix(in srgb, var(--captain-ink) 8%, transparent);
+  --captain-send-quiet-ink: color-mix(in srgb, var(--captain-ink) 40%, transparent);
+  --captain-primary-hover: color-mix(in srgb, var(--captain-primary) 86%, var(--captain-surface));
   position: relative;
   isolation: isolate;
   display: flex;
@@ -109,27 +113,37 @@
 .cap-captain[aria-pressed="false"] { color: var(--captain-ink-3); }
 .cap-captain[aria-pressed="false"] .cap-mark { opacity: .55; }
 
-/* send: the ink block; a square while a turn runs */
+/* send: one 32px box that never moves or resizes. Empty, it is quiet; with something to send it fills to the ink block,
+   and while a turn runs the same block crossfades its arrow into a stop square */
 .cap-send {
+  position: relative;
   display: grid;
   place-items: center;
+  flex: none;
   width: 32px;
   height: 32px;
   margin-inline-start: 4px;
-  border-radius: var(--captain-radius-chip);
+  border-radius: var(--captain-radius-inner);
   background: var(--captain-primary);
   color: var(--captain-primary-ink);
-  transition: opacity var(--captain-duration-fast) var(--captain-ease), transform var(--captain-duration-fast) var(--captain-ease-spring);
+  transition: background-color var(--captain-duration-swap) ease, color var(--captain-duration-swap) ease, transform var(--captain-duration-press) var(--captain-ease-out);
 }
-/* nothing to send: a quiet bare arrow; words in the field fill it to the ink block */
-.cap-send:disabled { background: transparent; color: var(--captain-ink-3); cursor: default; }
-.cap-send:not(:disabled):hover { opacity: .88; }
-.cap-send:not(:disabled):active { transform: scale(.92); }
-.cap-send:focus-visible { opacity: .8; }
-/* send lifts the arrow out and a new one rises in its place */
-.cap-send-i { display: grid; place-items: center; }
-.cap-send-i.is-sent { animation: cap-rise var(--captain-duration-slow) var(--captain-ease-spring); }
-@keyframes cap-rise { 0% { transform: translateY(9px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.cap-send[aria-disabled="true"] { background: var(--captain-send-quiet); color: var(--captain-send-quiet-ink); cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .cap-send:not([aria-disabled="true"]):hover { background: var(--captain-primary-hover); }
+}
+/* keyboard focus is the hover tint, never a ring */
+.cap-send:not([aria-disabled="true"]):focus-visible { background: var(--captain-primary-hover); }
+.cap-send[aria-disabled="true"]:focus-visible { background: var(--captain-press); }
+.cap-send:not([aria-disabled="true"]):active { transform: scale(.97); }
+.cap-send-g {
+  grid-area: 1 / 1;
+  display: block;
+  transition: opacity var(--captain-duration-swap) var(--captain-ease-out), transform var(--captain-duration-swap) var(--captain-ease-out), filter var(--captain-duration-swap) var(--captain-ease-out);
+}
+.cap-send[data-mode="send"] .cap-send-stop, .cap-send[data-mode="stop"] .cap-send-up { opacity: 0; transform: scale(.9); filter: blur(2px); }
+/* Enter sends at once: no animation on keyboard actions */
+.cap-send[data-instant], .cap-send[data-instant] .cap-send-g { transition: none; }
 /* a file dragged over the composer lights the well */
 .cap-composer[data-dragging] .cap-well { box-shadow: var(--captain-sink-shadow), inset 0 0 0 1.5px var(--captain-accent); background: var(--captain-accent-tint); }
 
@@ -205,7 +219,7 @@
 /* touch: 44px targets */
 @media (pointer: coarse) {
   .cap-ctl, .cap-icon-btn { height: var(--captain-control-touch); min-width: var(--captain-control-touch); }
-  .cap-send { width: 44px; height: 44px; }
+  .cap-send::before { content: ""; position: absolute; inset: -6px; }
   .cap-row { min-height: 44px; }
   .cap-att-x, .cap-q-b { width: 44px; height: 44px; }
 }

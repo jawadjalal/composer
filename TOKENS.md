@@ -45,6 +45,8 @@ The source of truth is [`tokens/captain-tokens.css`](tokens/captain-tokens.css).
 | `--captain-accent-ink` | accent mixed toward black | accent mixed toward white | accent-coloured text, AA on surface |
 | `--captain-accent-tint` | accent at 12% | accent at 24% | selected rows, tokens in the field |
 | `--captain-primary` | `#111214` | `#ECEDEF` | the one filled button (send, ink block) |
+| `--captain-primary-hover` | primary 86% over surface | same | send under a fine pointer or keyboard focus (set on the composer) |
+| `--captain-send-quiet`, `--captain-send-quiet-ink` | ink 8%, ink 40% | same | send with nothing to send (set on the composer) |
 | `--captain-primary-ink` | `#FFFFFF` | `#111214` | text and icons on `primary` |
 | `--captain-danger` | `#C4321F` | `#FF8A75` | errors, failed agents, destructive actions |
 | `--captain-success` | `#1A7A43` | `#3DBB6E` | done, passing |
@@ -137,8 +139,11 @@ Glass is optional. At `--captain-glass: 0`, surfaces are solid, with no blur cos
 | `--captain-duration-fast` | 120ms | hover, press, colour |
 | `--captain-duration` | 200ms | menus opening, rows entering |
 | `--captain-duration-slow` | 320ms | sheets, layout changes |
+| `--captain-duration-swap` | 150ms | send: colour and the arrow to stop crossfade |
+| `--captain-duration-press` | 160ms | send: press scale |
 | `--captain-ease` | `cubic-bezier(.2,.7,.2,1)` | everything that eases out |
 | `--captain-ease-spring` | `cubic-bezier(.3,1.4,.5,1)` | small overshoot: press release, thumbs |
+| `--captain-ease-out` | `cubic-bezier(.23,1,.32,1)` | send: icon crossfade and press |
 | `--captain-spring` | a `linear()` spring | larger settles: panels, list moves |
 
 All durations are 0 under reduced motion.
