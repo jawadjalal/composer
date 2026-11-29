@@ -67,13 +67,17 @@ export function useComposer(o: ComposerOptions = {}) {
   const uid = useId();
   const ids = useMemo(() => ({ input: `${uid}-input`, menu: `${uid}-menu`, live: `${uid}-live`, option: (i: number) => `${uid}-opt-${i}` }), [uid]);
   const status: ComposerStatus = o.status ?? 'ready';
-  const busy = busyOf(status);
+  // a send whose onSubmit promise has not settled (files still encoding, request in flight) counts as busy
+  const [pending, setPending] = useState(false);
+  const busy = busyOf(status) || pending;
   const triggers = o.triggers ?? [];
   const maxFileSize = o.maxFileSize ?? 25e6;
   const agent = o.agentLabel ?? 'Agent';
 
   const [value, setValue] = useControllable(o.value, o.defaultValue ?? '', o.onValueChange);
-  const [model, setModel] = useControllable(o.model, o.defaultModel ?? o.models?.[0]?.id ?? '', o.onModelChange);
+  const [modelState, setModel] = useControllable(o.model, o.defaultModel ?? o.models?.[0]?.id ?? '', o.onModelChange);
+  // models can arrive after mount; then the first one is both shown and sent
+  const model = modelState || o.models?.[0]?.id || '';
   const [captain, setCaptain] = useControllable<CaptainSettings | undefined>(o.captain, o.defaultCaptain, o.onCaptainChange as ((s: CaptainSettings | undefined) => void) | undefined);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [queue, setQueueState] = useState<QueuedMessage[]>([]);
@@ -84,6 +88,10 @@ export function useComposer(o: ComposerOptions = {}) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const picked = useRef<Mention[]>([]);
   const lastSent = useRef('');
+  const lastPicked = useRef<Mention[]>([]);
+  const pendingRef = useRef(false);
+  const stoppedRef = useRef(false);
+  const statusRef = useRef(status); statusRef.current = status;
   const dismissed = useRef<number | null>(null);
   const objectUrls = useRef(new Set<string>());
   const req = useRef(0);
@@ -116,7 +124,13 @@ export function useComposer(o: ComposerOptions = {}) {
   }, [menu, value, setValue]);
 
   /* ---- attachments ---- */
+  /** Revoke the object URLs this composer made for these attachments. */
+  const release = useCallback((atts: Attachment[]) => {
+    for (const a of atts) if (a.url && objectUrls.current.has(a.url)) { URL.revokeObjectURL(a.url); objectUrls.current.delete(a.url); }
+  }, []);
+
   const addFiles = useCallback((files: FileList | File[]) => {
+    if (latest.current.disabled) return;
     const list = Array.from(files), max = latest.current.maxAttachments ?? Infinity;
     const room = Math.max(0, max - attachments.length);
     const take = list.slice(0, room);
@@ -134,18 +148,18 @@ export function useComposer(o: ComposerOptions = {}) {
     say(made.length === 1 ? `Attached ${made[0]?.name}` : `Attached ${made.length} files`);
     const up = latest.current.upload;
     if (up) made.filter(a => a.status === 'uploading').forEach(a => {
-      up(a.file as File).then(({ url }) => setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, url, status: 'ready' } : x)),
+      up(a.file as File).then(({ url }) => { release([a]); setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, url, status: 'ready' } : x)); },
         (err: unknown) => setAttachments(xs => xs.map(x => x.id === a.id ? { ...x, status: 'error', error: err instanceof Error ? err.message : 'Upload failed' } : x)));
     });
-  }, [attachments.length, maxFileSize, say]);
+  }, [attachments.length, maxFileSize, say, release]);
 
   const removeAttachment = useCallback((id: string) => {
     const a = attachments.find(x => x.id === id);
     if (!a) return;
-    if (a.url && objectUrls.current.has(a.url)) { URL.revokeObjectURL(a.url); objectUrls.current.delete(a.url); }
+    release([a]);
     setAttachments(xs => xs.filter(x => x.id !== id));
     say(`Removed ${a.name}`);
-  }, [attachments, say]);
+  }, [attachments, say, release]);
 
   useEffect(() => () => { objectUrls.current.forEach(u => URL.revokeObjectURL(u)); objectUrls.current.clear(); }, []);
 
@@ -155,29 +169,68 @@ export function useComposer(o: ComposerOptions = {}) {
   const hasText = value.trim().length > 0;
   const canSend = !o.disabled && !uploading && (hasText || ready.length > 0);
 
+  // send the next queued message once nothing is running, unless the person pressed Stop
+  const drainRef = useRef<() => void>(() => {});
+  const deliver = useCallback((message: ComposerMessage, draft: string) => {
+    let r: void | Promise<void>;
+    try { r = latest.current.onSubmit?.(message); } catch (err) { r = Promise.reject(err); }
+    if (!r || typeof (r as Promise<void>).then !== 'function') { release(message.attachments); return; }
+    pendingRef.current = true; setPending(true);
+    (r as Promise<void>).then(
+      () => release(message.attachments),
+      () => {
+        // nothing was sent: put the message back if the field is still empty
+        if (!inputRef.current || inputRef.current.value === '') { setValue(draft); setAttachments(xs => message.attachments.concat(xs)); }
+        say('Not sent. The message is back in the field.');
+      },
+    ).finally(() => { pendingRef.current = false; setPending(false); drainRef.current(); });
+  }, [release, say, setValue]);
+
+  drainRef.current = () => {
+    if (pendingRef.current || busyOf(statusRef.current)) return;
+    if (stoppedRef.current) {
+      stoppedRef.current = false;
+      const n = queueRef.current.length;
+      if (n) say(`Stopped. ${n} still queued.`);
+      return;
+    }
+    const [head, ...rest] = queueRef.current;
+    if (!head) return;
+    const { id: _id, ...msg } = head;
+    setQueue(rest);
+    deliver({ ...msg, queued: true }, msg.text);
+  };
+
   const submit = useCallback(() => {
     if (!canSend) { if (uploading) say('Waiting for uploads to finish'); return false; }
+    if (busy && latest.current.queue === false) { say(`${agent} is still working.`); return false; }
     const text = value.trim();
     const message: ComposerMessage = { text, mentions: mentionsIn(text, picked.current), attachments: ready, model: model || undefined, captain: captain?.enabled ? captain : undefined };
-    lastSent.current = value;
+    lastSent.current = value; lastPicked.current = picked.current;
     picked.current = []; dismissed.current = null;
     setValue(''); setAttachments(xs => xs.filter(a => a.status === 'error')); setMenu(null);
     if (busy) {
-      if (latest.current.queue === false) return false;
       const n = queueRef.current.concat({ ...message, id: nextId('q') });
       setQueue(n); say(`Queued. ${n.length} waiting.`);
       return true;
     }
-    void latest.current.onSubmit?.(message);
+    stoppedRef.current = false;
+    deliver(message, value);
     return true;
-  }, [canSend, uploading, value, ready, model, captain, busy, setValue, setQueue, say]);
+  }, [canSend, uploading, value, ready, model, captain, busy, agent, setValue, setQueue, say, deliver]);
 
-  const stop = useCallback(() => { if (!busy) return; latest.current.onStop?.(); say('Stopped'); }, [busy, say]);
-  const removeQueued = useCallback((id: string) => setQueue(queueRef.current.filter(m => m.id !== id)), [setQueue]);
+  const stop = useCallback(() => { if (!busy) return; stoppedRef.current = true; latest.current.onStop?.(); say('Stopped'); }, [busy, say]);
+  const removeQueued = useCallback((id: string) => {
+    const m = queueRef.current.find(x => x.id === id);
+    if (m) release(m.attachments);
+    setQueue(queueRef.current.filter(x => x.id !== id));
+  }, [setQueue, release]);
   const editQueued = useCallback((id: string) => {
     const m = queueRef.current.find(x => x.id === id);
     if (!m) return;
-    setQueue(queueRef.current.filter(x => x.id !== id)); setValue(m.text); inputRef.current?.focus();
+    setQueue(queueRef.current.filter(x => x.id !== id)); setValue(m.text);
+    picked.current = m.mentions.slice(); setAttachments(xs => m.attachments.concat(xs));
+    inputRef.current?.focus();
   }, [setQueue, setValue]);
 
   // announce the turn, and send the next queued message when a turn ends
@@ -187,16 +240,16 @@ export function useComposer(o: ComposerOptions = {}) {
     if (was === status) return;
     if (status === 'submitted') say(`Sent. ${agent} is thinking.`);
     else if (status === 'streaming' && was !== 'streaming') say(`${agent} is responding.`);
-    else if (status === 'error') say(`${agent} hit an error.`);
-    else if (status === 'ready' && busyOf(was)) {
-      const q = queueRef.current;
-      const [head, ...rest] = q;
-      if (!head) { say(`${agent} finished.`); return; }
-      const { id: _id, ...msg } = head;
-      setQueue(rest);
-      void latest.current.onSubmit?.({ ...msg, queued: true });
+    else if (status === 'error') {
+      // the queue waits after an error; it goes out after the next turn ends
+      const n = queueRef.current.length;
+      say(`${agent} hit an error.${n ? ` ${n} still queued.` : ''}`);
     }
-  }, [status, agent, say, setQueue]);
+    else if (status === 'ready' && busyOf(was)) {
+      if (!stoppedRef.current && !queueRef.current.length) say(`${agent} finished.`);
+      drainRef.current();
+    }
+  }, [status, agent, say]);
 
   /* ---- keyboard ---- */
   const onKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -209,7 +262,7 @@ export function useComposer(o: ComposerOptions = {}) {
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); submit(); return; }
     if (e.key === 'Escape' && busy) { e.preventDefault(); stop(); return; }
-    if (e.key === 'ArrowUp' && value === '' && lastSent.current) { e.preventDefault(); setValue(lastSent.current); }
+    if (e.key === 'ArrowUp' && value === '' && lastSent.current) { e.preventDefault(); setValue(lastSent.current); picked.current = lastPicked.current.slice(); }
   }, [menu, pick, submit, busy, stop, value, setValue]);
 
   const onChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -220,7 +273,7 @@ export function useComposer(o: ComposerOptions = {}) {
   }, [syncMenu]);
   const onPaste = useCallback((e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = e.clipboardData?.files;
-    if (files && files.length) { e.preventDefault(); addFiles(files); }
+    if (files && files.length && !e.clipboardData.getData('text/plain')) { e.preventDefault(); addFiles(files); }
   }, [addFiles]);
   const onBlur = useCallback(() => setMenu(null), []);
 
@@ -253,7 +306,7 @@ export function useComposer(o: ComposerOptions = {}) {
     onClick: () => { const it = menu?.items[i]; if (it) pick(it); },
   }), [ids, menu, pick]);
 
-  const sendMode: 'send' | 'queue' | 'stop' = busy ? (hasText || ready.length ? 'queue' : 'stop') : 'send';
+  const sendMode: 'send' | 'queue' | 'stop' = busy ? ((hasText || ready.length) && o.queue !== false ? 'queue' : 'stop') : 'send';
   const getSendProps = useCallback(() => ({
     type: 'button' as const,
     'aria-label': sendMode === 'stop' ? 'Stop' : sendMode === 'queue' ? 'Queue message' : 'Send',
@@ -262,12 +315,12 @@ export function useComposer(o: ComposerOptions = {}) {
   }), [sendMode, canSend, stop, submit]);
 
   const getDropProps = useCallback(() => ({
-    onDragOver: (e: DragEvent) => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); },
+    onDragOver: (e: DragEvent) => { if (!latest.current.disabled && Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); },
     onDrop: (e: DragEvent) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } },
   }), [addFiles]);
 
   return {
-    ids, status, busy, value, setValue, models: o.models ?? [], accept: o.accept, model, setModel, captain, setCaptain,
+    ids, status, busy, disabled: !!o.disabled, disabledReason: o.disabledReason, value, setValue, models: o.models ?? [], accept: o.accept, model, setModel, captain, setCaptain,
     attachments, addFiles, removeAttachment, queue, removeQueued, editQueued,
     menu, pick, closeMenu: () => setMenu(null), announcement, say,
     canSend, sendMode, submit, stop, inputRef,

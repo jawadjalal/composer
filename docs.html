@@ -136,7 +136,7 @@ export async function POST(req: Request) {
 </code></pre>
 <p>The adapter is typed against the shape of <code>useChat()</code>, not the package, so it adds no dependency and keeps working across AI SDK minor versions. <a href="https://github.com/jawadjalal/composer/tree/main/examples/t3"><code>examples/t3</code></a> is a full app: create-t3-app, this registry, and a streaming route.</p>
 <h2 id="parts">Parts</h2>
-<p>Every part reads the state from <code>Composer.Root</code>, so put them inside it in any order.</p>
+<p>Every part reads the state from <code>Composer.Root</code>, so put them inside it in any order. Event handlers you pass to a part (<code>onKeyDown</code>, <code>onPaste</code>, <code>onClick</code>, <code>onDrop</code>...) run first; the composer&#39;s own handler runs after, unless yours calls <code>preventDefault()</code>.</p>
 <pre><code class="language-tsx">import { Composer } from &#39;@/components/captain-composer&#39;;
 
 &lt;Composer.Root onSubmit={send} status={status} onStop={stop} models={models}&gt;
@@ -192,7 +192,7 @@ export async function POST(req: Request) {
 <td><code>onSubmit</code></td>
 <td><code>(m: ComposerMessage) =&gt; void | Promise&lt;void&gt;</code></td>
 <td></td>
-<td>Not called for an empty message.</td>
+<td>Not called for an empty message. Return a promise and later sends wait until it settles; if it rejects, the message goes back in the field.</td>
 </tr>
 <tr>
 <td><code>onStop</code></td>
@@ -216,7 +216,7 @@ export async function POST(req: Request) {
 <td><code>queue</code></td>
 <td><code>boolean</code></td>
 <td><code>true</code></td>
-<td>Messages sent while a turn runs wait and go out in order.</td>
+<td>Messages sent while a turn runs wait and go out in order. After Stop or an error they keep waiting. With <code>false</code>, Enter during a turn keeps the draft.</td>
 </tr>
 <tr>
 <td><code>triggers</code></td>
@@ -264,7 +264,7 @@ export async function POST(req: Request) {
 <td><code>upload</code></td>
 <td><code>(file: File) =&gt; Promise&lt;{ url: string }&gt;</code></td>
 <td></td>
-<td>Without it files stay local, with an object URL that is revoked on remove.</td>
+<td>Without it files stay local. Image previews use object URLs, revoked on remove, after upload, and once a send settles.</td>
 </tr>
 <tr>
 <td><code>agentLabel</code></td>

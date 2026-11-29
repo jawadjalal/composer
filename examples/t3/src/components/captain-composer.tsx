@@ -10,6 +10,10 @@ import { findBrand } from './captain-composer-brands';
 import { MARKS, TYPE_MARK, type MarkName } from './captain-composer-marks';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+/** Your handler runs first; the composer's runs unless yours called preventDefault. */
+function chain<E extends { defaultPrevented: boolean }>(yours: ((e: E) => void) | undefined, ours: ((e: E) => void) | undefined) {
+  return (e: E) => { yours?.(e); if (!e.defaultPrevented) ours?.(e); };
+}
 const useIso = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /* ---------- context ---------- */
@@ -83,15 +87,16 @@ export const Root = forwardRef<HTMLDivElement, RootProps>(function Root(props, r
   const {
     value, defaultValue, onValueChange, status, onSubmit, onStop, disabled, disabledReason, queue, triggers, models, model, defaultModel,
     onModelChange, captain, defaultCaptain, onCaptainChange, accept, maxFileSize, maxAttachments, upload, agentLabel,
-    children, className, label = 'Message composer', unstyled, ...rest
+    children, className, label = 'Message composer', unstyled, onDragOver, onDrop, ...rest
   } = props;
   const api = useComposer({ value, defaultValue, onValueChange, status, onSubmit, onStop, disabled, disabledReason, queue, triggers, models, model, defaultModel,
     onModelChange, captain, defaultCaptain, onCaptainChange, accept, maxFileSize, maxAttachments, upload, agentLabel });
+  const drop = api.getDropProps();
   return (
     <Ctx.Provider value={api}>
       {/* React 19 hoists this into <head> once, however many composers render; SSR-safe */}
       {!unstyled && <style href="captain-composer" precedence="default">{STYLES}</style>}
-      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...api.getDropProps()} {...rest}>
+      <div ref={ref} role="group" aria-label={label} className={cx('cap-composer', className)} data-status={api.status} data-disabled={disabled || undefined} {...rest} onDragOver={chain(onDragOver, drop.onDragOver)} onDrop={chain(onDrop, drop.onDrop)}>
         {children}
         <div id={api.ids.live} className="cap-sr" role="status" aria-live="polite" aria-atomic="true">{api.announcement}</div>
       </div>
@@ -106,7 +111,7 @@ export interface InputProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElem
 }
 
 /** The text field. A textarea, so IME, spellcheck, autofill and screen readers behave natively. */
-export const Input = forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, ...rest }, ref) {
+export const Input = forwardRef<HTMLTextAreaElement, InputProps>(function Input({ className, maxHeight = 240, placeholder, onKeyDown, onPaste, onBlur, onSelect, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getInputProps();
   const el = c.inputRef;
@@ -122,8 +127,10 @@ export const Input = forwardRef<HTMLTextAreaElement, InputProps>(function Input(
   const busyText = c.busy && c.captain?.enabled ? 'The Captain is working. Anything you send goes to it.' : undefined;
   return (
     <div className="cap-well">
-      <textarea {...p} ref={setRefs} className={cx('cap-input', className)} placeholder={c.status !== 'ready' && busyText ? busyText : placeholder}
-        aria-label={rest['aria-label'] ?? 'Message'} {...rest} />
+      <textarea {...p} ref={setRefs} className={cx('cap-input', className)}
+        placeholder={c.disabled && c.disabledReason ? c.disabledReason : c.status !== 'ready' && busyText ? busyText : placeholder}
+        aria-label={rest['aria-label'] ?? 'Message'} {...rest}
+        onKeyDown={chain(onKeyDown, p.onKeyDown)} onPaste={chain(onPaste, p.onPaste)} onBlur={chain(onBlur, p.onBlur)} onSelect={chain(onSelect, p.onSelect)} />
       <Menu />
     </div>
   );
@@ -167,11 +174,12 @@ export const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>
 
 /* ---------- Send ---------- */
 /** Send; becomes Stop (a square) while a turn runs and the field is empty, and Queue when it isn't. */
-export const Send = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, ...rest }, ref) {
+export const Send = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function Send({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const p = c.getSendProps();
   return (
-    <button ref={ref} {...p} className={cx('cap-send', className)} data-mode={c.sendMode} title={p['aria-label']} {...rest}>
+    <button ref={ref} {...p} className={cx('cap-send', className)} data-mode={c.sendMode} title={p['aria-label']} {...rest}
+      onClick={chain(onClick, () => { p.onClick(); c.focus(); })}>
       <Icon d={c.sendMode === 'stop' ? I.stop : I.up} size={c.sendMode === 'stop' ? 12 : 15} />
     </button>
   );
@@ -179,12 +187,13 @@ export const Send = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButto
 
 /* ---------- Attachments ---------- */
 /** The + button: opens the file picker. */
-export const AttachButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function AttachButton({ className, ...rest }, ref) {
+export const AttachButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function AttachButton({ className, onClick, ...rest }, ref) {
   const c = useComposerContext();
   const file = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button ref={ref} type="button" className={cx('cap-ctl cap-icon-btn', className)} aria-label="Attach files" title="Attach files" onClick={() => file.current?.click()} {...rest}>
+      <button ref={ref} type="button" className={cx('cap-ctl cap-icon-btn', className)} aria-label="Attach files" title="Attach files" disabled={c.disabled} {...rest}
+        onClick={chain(onClick, () => file.current?.click())}>
         <Icon d={I.plus} size={15} />
       </button>
       <input ref={file} type="file" multiple hidden tabIndex={-1} aria-hidden="true" accept={c.accept}

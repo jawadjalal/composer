@@ -154,6 +154,44 @@ describe('a running turn', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ text: 'and add tests', queued: true });
   });
+  it('Stop does not send the queue; it waits', async () => {
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<Driven onSubmit={onSubmit} />);
+    await user.type(screen.getByRole('textbox'), 'and add tests{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('list', { name: 'Queued, 1 waiting' })).toBeInTheDocument();
+  });
+  it('with the queue off, Enter during a turn keeps the draft', async () => {
+    const { user, input, onSubmit } = setup({ status: 'streaming', queue: false });
+    await user.type(input, 'fix the typo{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input).toHaveValue('fix the typo');
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  });
+  it('holds the next message while a send is still settling, then sends it in order', async () => {
+    let settle = () => {};
+    const onSubmit = vi.fn(() => new Promise<void>(r => { settle = r; }));
+    const user = userEvent.setup();
+    render(<CaptainComposer onSubmit={onSubmit} />);
+    const input = screen.getByRole('textbox');
+    await user.type(input, 'analyse this{Enter}');
+    await user.type(input, 'also X{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('list', { name: 'Queued, 1 waiting' })).toBeInTheDocument();
+    await act(async () => { settle(); });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1]![0]).toMatchObject({ text: 'also X', queued: true });
+  });
+  it('puts a message back when the send fails', async () => {
+    const onSubmit = vi.fn(() => Promise.reject(new Error('offline')));
+    const user = userEvent.setup();
+    render(<CaptainComposer onSubmit={onSubmit} />);
+    const input = screen.getByRole('textbox');
+    await user.type(input, 'ship it{Enter}');
+    await waitFor(() => expect(input).toHaveValue('ship it'));
+  });
   it('announces the turn to screen readers', async () => {
     const { rerender } = render(<CaptainComposer status="ready" agentLabel="Captain" />);
     rerender(<CaptainComposer status="submitted" agentLabel="Captain" />);
@@ -219,6 +257,29 @@ describe('attachments', () => {
     expect(onSubmit.mock.calls[0]![0].attachments.map((a: { name: string }) => a.name)).toEqual(['notes.md']);
     await user.click(screen.getByRole('button', { name: 'Remove video.mov' }));
     expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
+  });
+});
+
+describe('paste and handlers', () => {
+  it('keeps pasted text when the clipboard also carries an image (spreadsheets)', async () => {
+    const { user, input } = setup();
+    const png = new File(['x'], 'cells.png', { type: 'image/png' });
+    input.focus();
+    await user.paste({ files: [png], getData: (t: string) => (t === 'text/plain' || t === 'text' ? 'a\tb' : ''), types: ['text/plain', 'Files'] } as unknown as DataTransfer);
+    expect(screen.queryByRole('list', { name: 'Attachments' })).toBeNull();
+  });
+  it('runs your onKeyDown and still sends on Enter', async () => {
+    const onSubmit = vi.fn(), onKeyDown = vi.fn();
+    const user = userEvent.setup();
+    render(<Composer.Root onSubmit={onSubmit}><Composer.Input onKeyDown={onKeyDown} /><Composer.Send /></Composer.Root>);
+    await user.type(screen.getByRole('textbox'), 'hi{Enter}');
+    expect(onKeyDown).toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+  it('shows the reason it is disabled', () => {
+    render(<CaptainComposer disabled disabledReason="Out of credits" />);
+    expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', 'Out of credits');
+    expect(screen.getByRole('button', { name: 'Attach files' })).toBeDisabled();
   });
 });
 

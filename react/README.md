@@ -87,7 +87,7 @@ The adapter is typed against the shape of `useChat()`, not the package, so it ad
 
 ## Parts
 
-Every part reads the state from `Composer.Root`, so put them inside it in any order.
+Every part reads the state from `Composer.Root`, so put them inside it in any order. Event handlers you pass to a part (`onKeyDown`, `onPaste`, `onClick`, `onDrop`...) run first; the composer's own handler runs after, unless yours calls `preventDefault()`.
 
 ```tsx
 import { Composer } from '@/components/captain-composer';
@@ -117,11 +117,11 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `defaultValue` | `string` | `''` | Uncontrolled starting text. |
 | `onValueChange` | `(value: string) => void` | | |
 | `status` | `'ready' \| 'submitted' \| 'streaming' \| 'error'` | `'ready'` | The same four states as `useChat().status`. |
-| `onSubmit` | `(m: ComposerMessage) => void \| Promise<void>` | | Not called for an empty message. |
+| `onSubmit` | `(m: ComposerMessage) => void \| Promise<void>` | | Not called for an empty message. Return a promise and later sends wait until it settles; if it rejects, the message goes back in the field. |
 | `onStop` | `() => void` | | The stop button, or Escape while a turn runs. |
 | `disabled` | `boolean` | `false` | |
 | `disabledReason` | `string` | | Shown as the placeholder and read out. |
-| `queue` | `boolean` | `true` | Messages sent while a turn runs wait and go out in order. |
+| `queue` | `boolean` | `true` | Messages sent while a turn runs wait and go out in order. After Stop or an error they keep waiting. With `false`, Enter during a turn keeps the draft. |
 | `triggers` | `TriggerConfig[]` | `[]` | `@` mentions, `/` skills, any character. |
 | `models` | `ModelOption[]` | `[]` | |
 | `model` / `defaultModel` / `onModelChange` | `string` / `string` / `(id) => void` | first model | Controlled or uncontrolled. |
@@ -129,7 +129,7 @@ Holds the state and renders a `role="group"` with a live region. It takes every 
 | `accept` | `string` | | As in `<input accept>`. |
 | `maxFileSize` | `number` | 25 MB | Larger files stay, marked as errors. |
 | `maxAttachments` | `number` | | |
-| `upload` | `(file: File) => Promise<{ url: string }>` | | Without it files stay local, with an object URL that is revoked on remove. |
+| `upload` | `(file: File) => Promise<{ url: string }>` | | Without it files stay local. Image previews use object URLs, revoked on remove, after upload, and once a send settles. |
 | `agentLabel` | `string` | `'Agent'` | Used in announcements: "Agent is responding". |
 | `label` | `string` | `'Message composer'` | The group's accessible name. |
 | `unstyled` | `boolean` | `false` | Skip the built-in stylesheet. |

@@ -12,6 +12,9 @@ import { env } from "~/env";
 
 export const maxDuration = 60;
 
+// the models the picker offers (chat.tsx); anything else from the client falls back to the default
+const MODELS = new Set(["morph-dsv41flash-1017", "morph-kimik31"]);
+
 type Body = {
   messages: UIMessage[];
   model?: string;
@@ -64,7 +67,9 @@ export async function POST(req: Request) {
     apiKey: env.MORPH_API_KEY,
   });
   const result = streamText({
-    model: morph.chatModel(env.MORPH_MODEL ?? "morph-dsv41flash-1017"),
+    model: morph.chatModel(
+      body.model && MODELS.has(body.model) ? body.model : (env.MORPH_MODEL ?? "morph-dsv41flash-1017"),
+    ),
     system,
     messages: await convertToModelMessages(body.messages),
   });
