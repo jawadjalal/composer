@@ -3,89 +3,87 @@
 <head>
 <meta charset="utf-8">
 <title>Captain composer film</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap">
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F6F7F9; }
-  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
-  #app { display: block; width: 1920px; height: 1080px; border: 0; }
-  #cur { position: absolute; left: 0; top: 0; width: 34px; height: 34px; pointer-events: none; opacity: 0; z-index: 5; transform-origin: 4px 3px; }
-  #card { position: absolute; inset: 0; display: grid; place-items: center; background: #F6F7F9; opacity: 0; z-index: 6;
-    font: 500 72px/1 'Instrument Sans', system-ui, sans-serif; letter-spacing: -0.025em; color: #111214; }
+  #stage { position: absolute; left: 0; top: 0; width: 600px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  /* the app at 600px: narrow enough that every block fills the frame at a 2-3.5x crop, wide enough to stay on its desktop rules */
+  #app { display: block; width: 600px; height: 1080px; border: 0; }
+  #cur { position: absolute; left: 0; top: 0; width: 44px; height: 44px; pointer-events: none; opacity: 0; z-index: 5; transform-origin: 5px 4px; }
+  #card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 44px; background: #F6F7F9; opacity: 0; z-index: 6; color: #111214; }
+  #card .u { font: 500 132px/1 'Instrument Sans', system-ui, sans-serif; letter-spacing: -0.03em; }
+  #card .c { font: 400 40px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: -0.01em; color: #4F535B; }
 </style>
 </head>
 <body>
 <div id="stage"><iframe id="app" src="/" title="The Captain on create-t3-app"></iframe></div>
 <svg id="cur" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5 4 19.2l4.6-4.3 2.9 6.6 2.9-1.3-2.9-6.5 6.3-.2z" fill="#111214" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
-<div id="card">jawadjalal.com/composer</div>
+<div id="card"><div class="u">jawadjalal.com/composer</div><div class="c">npx shadcn@latest add https://jawadjalal.com/composer/r/composer.json</div></div>
 <script>
-// The director. Runs under the recorder's frame clock (film/rec.mjs), so setTimeout, rAF and every CSS animation are
-// stepped one frame at a time. The app in the iframe is the real T3 example; its /api/chat responses are replayed from
-// film/sse.json, recorded from the same app in real time.
-const W = 1920, H = 1080;
+// The director (v2 rules, FILM-BAR.md): every shot is a locked camera on one subject that fills most of the frame, and
+// every cut lands on a 2 s beat. It runs under the recorder's frame clock (film/rec.mjs). The app in the iframe is the
+// real T3 example; /api/chat is replayed from film/sse.json at the speed it streamed.
+// ?take=payoff records only the opener: the swarm mid-run, tight on the agents.
+const W = 1920, H = 1080, BEAT = 2000;
+const TAKE = new URLSearchParams(location.search).get('take') || 'story';
 const stage = document.getElementById('stage'), frame = document.getElementById('app');
 const cur = document.getElementById('cur'), card = document.getElementById('card');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-let d, w;
+let d, w, T0 = 0;
 
-/* ---------- camera: a critically damped spring toward a target that can follow an element ---------- */
-const cam = { fx: W / 2, fy: H / 2, s: 1, vx: 0, vy: 0, vs: 0 };
-let target = () => ({ fx: W / 2, fy: H / 2, s: 1 }), omega = 3.2;
-function rectOf(el) { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
-function look(fn, stiffness = 3.2) { target = typeof fn === 'function' ? fn : () => fn; omega = stiffness; }
-function onEl(sel, s, dx = 0, dy = 0) {
-  return () => {
-    const el = typeof sel === 'function' ? sel() : d.querySelector(sel);
-    if (!el) return null;
-    const r = rectOf(el);
-    return { fx: r.x + r.w / 2 + dx, fy: r.y + r.h / 2 + dy, s };
-  };
-}
+/* ---------- camera: locked shots, changed only on a cut ---------- */
+const cam = { fx: 300, fy: 540, s: 1, tx: 0, ty: 0 };
 function place() {
-  const s = cam.s;
-  // no clamp: the page ground matches the body, so the composer can sit dead centre even though it docks at the bottom
-  const tx = W / 2 - cam.fx * s, ty = H / 2 - cam.fy * s;
-  stage.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-  cam.tx = tx; cam.ty = ty;
+  cam.tx = W / 2 - cam.fx * cam.s; cam.ty = H / 2 - cam.fy * cam.s;
+  stage.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.s})`;
 }
-let last = 0;
-function tick(now) {
-  const dt = Math.min(0.05, (now - last) / 1000 || 0.033); last = now;
-  const t = target();
-  if (t) for (const [k, v] of [['fx', 'vx'], ['fy', 'vy'], ['s', 'vs']]) {
-    const x = cam[k], to = t[k];
-    cam[v] += (omega * omega * (to - x) - 2 * omega * cam[v]) * dt;
-    cam[k] = x + cam[v] * dt;
-  }
+const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom }; };
+function union(...els) {
+  const bs = els.filter(Boolean).map(box);
+  return { x: Math.min(...bs.map((b) => b.x)), y: Math.min(...bs.map((b) => b.y)), r: Math.max(...bs.map((b) => b.r)), b: Math.max(...bs.map((b) => b.b)) };
+}
+/** Frame a rect so it fills the frame: up to maxW wide and 90% of the height, never past 3.6x. */
+function shot(rect, { maxW = 1840, fill = 0.9, max = 3.6, dy = 0 } = {}) {
+  const w0 = rect.r - rect.x, h0 = rect.b - rect.y;
+  cam.s = Math.min(max, maxW / w0, (H * fill) / h0);
+  cam.fx = rect.x + w0 / 2; cam.fy = rect.y + h0 / 2 + dy;
   place();
-  requestAnimationFrame(tick);
+}
+/** Wait for the next 2 s beat. Every cut goes through here. */
+async function beat() {
+  const t = performance.now() - T0, next = Math.ceil((t + 1) / BEAT) * BEAT;
+  await sleep(next - t);
 }
 const toScreen = (x, y) => ({ x: x * cam.s + cam.tx, y: y * cam.s + cam.ty });
 
-/* ---------- the cursor: eased curves, settles before every click ---------- */
-const pos = { x: W * 0.62, y: H * 0.9 };
-function drawCur(p, press = 1) { cur.style.transform = `translate(${p.x - 4}px, ${p.y - 3}px) scale(${press})`; }
-async function show(on) { const from = +cur.style.opacity || 0, to = on ? 1 : 0; for (let i = 1; i <= 8; i++) { cur.style.opacity = String(from + (to - from) * i / 8); await sleep(33); } }
-async function moveTo(getPoint, ms = 700) {
+/* ---------- the cursor: eased arcs, settles before every click ---------- */
+const pos = { x: W * 0.7, y: H * 0.8 };
+function drawCur(p, press = 1) { cur.style.transform = `translate(${p.x - 5}px, ${p.y - 4}px) scale(${press})`; }
+async function show(on) { const from = +cur.style.opacity || 0, to = on ? 1 : 0; for (let i = 1; i <= 6; i++) { cur.style.opacity = String(from + (to - from) * i / 6); await sleep(33); } }
+function hide() { cur.style.opacity = '0'; }
+async function moveTo(getPoint, ms = 650) {
   const a = { ...pos }, t0 = performance.now();
   for (;;) {
     const p = getPoint(), u = Math.min(1, (performance.now() - t0) / ms), e = ease(u);
-    // a gentle arc, not a straight line
     const mx = (a.x + p.x) / 2, my = Math.min(a.y, p.y) - Math.abs(p.x - a.x) * 0.08;
-    const q = { x: (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * mx + e * e * p.x, y: (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * my + e * e * p.y };
-    pos.x = q.x; pos.y = q.y; drawCur(pos);
+    pos.x = (1 - e) * (1 - e) * a.x + 2 * (1 - e) * e * mx + e * e * p.x;
+    pos.y = (1 - e) * (1 - e) * a.y + 2 * (1 - e) * e * my + e * e * p.y;
+    drawCur(pos);
     if (u >= 1) break;
     await sleep(33);
   }
-  await sleep(180);
+  await sleep(140);
 }
-const centerOf = (el) => () => { const r = rectOf(el); return toScreen(r.x + r.w / 2, r.y + r.h / 2); };
-async function click(el) {
-  await moveTo(centerOf(el), 750);
-  for (const k of [0.92, 0.86, 0.9, 1]) { drawCur(pos, k); await sleep(33); }
+const centerOf = (el) => () => { const b = box(el); return toScreen((b.x + b.r) / 2, (b.y + b.b) / 2); };
+async function click(el, ms) {
+  await moveTo(centerOf(el), ms);
+  for (const k of [0.9, 0.84, 0.9, 1]) { drawCur(pos, k); await sleep(33); }
   el.click();
-  await sleep(120);
+  await sleep(100);
 }
+/** Put the cursor somewhere sensible on screen after a cut, off to the side of where it will go. */
+function park(el, dx = 260, dy = 160) { const p = centerOf(el)(); pos.x = Math.min(W - 60, p.x + dx); pos.y = Math.min(H - 60, p.y + dy); drawCur(pos); }
 
 /* ---------- typing into the real composer ---------- */
 const field = () => d.querySelector('textarea.cap-input');
@@ -96,88 +94,130 @@ function setValue(el, v) {
 }
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-async function type(text, cps = 22) {
+async function type(text, cps = 24) {
   const el = field();
   for (const ch of text) {
     setValue(el, el.value + ch);
-    await sleep(1000 / cps * (0.6 + rand() * 0.8) + (ch === ' ' ? 20 : 0) + (/[.,]/.test(ch) ? 140 : 0));
+    await sleep(1000 / cps * (0.6 + rand() * 0.8) + (ch === ' ' ? 18 : 0) + (/[.,\n]/.test(ch) ? 160 : 0));
   }
 }
 function key(k) { field().dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); }
-const byText = (sel, re) => () => [...d.querySelectorAll(sel)].find((e) => re.test(e.textContent || ''));
-async function until(fn, max = 30000) { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > max) throw new Error('timeout'); await sleep(33); } return fn(); }
+const q = (sel) => d.querySelector(sel);
+const all = (sel) => [...d.querySelectorAll(sel)];
+const byText = (sel, re) => () => all(sel).find((e) => re.test(e.textContent || ''));
+async function until(fn, max = 40000) { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > max) throw new Error('timeout'); await sleep(33); } return fn(); }
+const composer = () => q('.cap-composer');
+const replyDone = () => !q('.cap-send[data-mode="stop"]') && all('.ct-blk.ct-text').some((e) => /94 tests/.test(e.textContent || ''));
 
-/* ---------- the film ---------- */
-window.__film = async () => {
-  // 0 s: the hero, the composer alone at 2x, held still
-  look(onEl('.cap-composer', 2.05, 0, -6)); cam.s = 2.05; Object.assign(cam, target() ?? {}); place();
-  await sleep(2600);
-
-  // typing, with an @mention picked from the menu
-  await type('Add passkeys to sign-in. Keep passwords as a fallback, and have ');
-  await type('@sec', 12);
-  await until(() => d.querySelector('.cap-pop[role="listbox"], [role="listbox"]'));
-  look(onEl('.cap-composer', 1.85, 0, -70), 2.6);
-  await sleep(650);
+/* ---------- the opener: the swarm mid-run, tight on the agents ---------- */
+async function payoff() {
+  window.__rec = false;
+  setValue(field(), 'Add passkeys to sign-in.\nKeep passwords as a fallback.\nHave @security review the session handling.');
+  await sleep(200);
   key('Enter');
-  await sleep(420);
-  look(onEl('.cap-composer', 2.05, 0, -6), 2.6);
-  await type('review the session handling.');
-  await sleep(500);
+  const approve = await until(byText('button', /Approve and start/));
+  await sleep(400);
+  approve.click();
+  const sw = await until(() => q('.ct-blk.ct-swarm'));
+  await until(() => sw.querySelectorAll('.ct-cells').length >= 6);
+  await sleep(250);
+  // the agent tiles, with the lane names bleeding off the left
+  shot(union(...sw.querySelectorAll('.ct-cells')), { maxW: 1500, fill: 0.92, max: 3.4 });
+  cam.fx -= 40; place();
+  window.__rec = true;
+  await sleep(2 * BEAT);
+  window.__done = true;
+}
 
-  // the Captain: a swarm of 24
-  const capBtn = d.querySelector('button[aria-haspopup="dialog"]');
-  look(onEl(() => capBtn, 1.9, 60, -150), 2.4);
-  await show(true);
-  await click(capBtn);
-  await sleep(1500);
-  await click(capBtn);
+/* ---------- the story ---------- */
+async function story() {
+  T0 = performance.now();
+  // framed for the composer at its final three lines, so it grows into the shot instead of out of it
+  const C1 = () => { const r = union(composer()); shot({ ...r, y: Math.min(r.y, r.b - 196) }, { maxW: 1960, fill: 0.9 }); };
+  // the app's viewport: 600px keeps every block tall in a tight crop; the Captain panel needs more room beside the button
+  const vw = (px) => { frame.style.width = stage.style.width = px + 'px'; };
+  // 0 s: tight on the composer, the first words already landing
+  C1();
+  await type('Add passkeys to sign-in.\n', 26);
+  await type('Keep passwords as a fallback.\n', 26);
+  await type('Have ', 26);
+  await type('@sec', 12);
+  await until(() => q('.cap-menu'));
+  // the menu: composer and menu together
+  await beat();
+  shot(union(composer(), q('.cap-menu')), { fill: 0.86 });
+  await sleep(800);
+  key('Enter');
+  await sleep(200);
+  await beat();
+  C1();
+  await type('review the session handling.', 26);
   await sleep(250);
 
-  // send: the arrow lifts, the thinking loader runs until the first token
-  look(onEl('.cap-composer', 2.05, 160, -6), 2.4);
-  await moveTo(centerOf(d.querySelector('.cap-send')), 650);
-  await show(false);
-  key('Enter');
-  await sleep(900);
-
-  // the plan streams in as a transcript block
-  look(onEl('.ct-you', 1.85, 0, 160), 1.9);
-  await until(() => d.querySelector('.ct-blk.ct-plan'));
-  look(onEl('.ct-blk.ct-plan', 1.85), 1.7);
-  const approve = await until(byText('button', /Approve and start/));
-  await sleep(1700);
+  // the Captain: open it on this shot, then cut to the panel
+  const capBtn = q('button[aria-haspopup="dialog"]');
+  park(capBtn, 380, 120);
   await show(true);
-  await click(approve);
-  await show(false);
-
-  // the swarm fans out and fills
-  await until(() => d.querySelector('.ct-blk.ct-swarm'));
-  look(onEl('.ct-blk.ct-swarm', 1.85), 1.6);
-  await until(() => d.querySelector('.ct-blk.ct-tests'), 40000);
+  await click(capBtn, 600);
+  await beat();
+  vw(860);
+  shot(union(composer(), q('[role="dialog"]')), { fill: 0.9 });
+  park(q('[role="dialog"]'), 420, 60);
   await sleep(500);
-  look(onEl('.ct-blk.ct-tests', 2.0), 1.8);
-  // the reply
-  await until(() => !d.querySelector('.cap-send[data-mode="stop"]') && [...d.querySelectorAll('.ct-blk.ct-text')].some((e) => /94 tests/.test(e.textContent || '')), 40000);
-  await sleep(700);
-  look(onEl(() => [...d.querySelectorAll('.ct-blk.ct-text')].at(-1), 1.85, 0, 120), 1.5);
-  await sleep(2800);
-  // pull back to the whole family: the transcript above, the composer below
-  look(onEl('.captain-dock', 1.8, 0, -170), 1.3);
-  await sleep(2600);
+  await moveTo(centerOf(byText('[role="dialog"] [role="radio"]', /^24$/)() || capBtn), 700);
+  await beat();
+  // close and cut in the same step
+  capBtn.click();
+  vw(600);
+  C1();
+  const send = q('.cap-send');
+  park(send, -300, 120);
+  await sleep(200);
+  await click(send, 600);
+  hide();
 
-  // the end: the live URL, held
-  for (let i = 1; i <= 15; i++) { card.style.opacity = String(ease(i / 15)); await sleep(33); }
-  await sleep(2600);
+  // the plan
+  await until(() => q('.ct-blk.ct-plan'));
+  await beat();
+  const plan = q('.ct-blk.ct-plan');
+  shot(union(plan), { fill: 0.9 });
+  const approve = await until(byText('button', /Approve and start/));
+  park(approve, 520, 140);
+  await sleep(500);
+  await show(true);
+  await click(approve, 700);
+  hide();
+
+  // the swarm
+  const sw = await until(() => q('.ct-blk.ct-swarm'));
+  await beat();
+  shot(union(sw), { fill: 0.9 });
+  await until(() => q('.ct-blk.ct-tests'), 40000);
+  await beat();
+  shot(union(q('.ct-blk.ct-swarm'), q('.ct-blk.ct-tests')), { fill: 0.92 });
+  // the reply under the tests
+  await until(replyDone, 40000);
+  await beat();
+  shot(union(q('.ct-blk.ct-tests'), all('.ct-blk.ct-text').at(-1)), { fill: 0.86 });
+  await beat();
+  await beat();
+
+  // the handle, held two beats
+  card.style.opacity = '1';
+  await beat();
+  await beat();
   window.__done = true;
-};
+}
+
+window.__film = () => (TAKE === 'payoff' ? payoff() : story());
 
 frame.addEventListener('load', async () => {
   d = frame.contentDocument; w = frame.contentWindow;
   await until(() => field());
   await (d.fonts ? d.fonts.ready : null);
+  await document.fonts.ready;
   drawCur(pos);
-  requestAnimationFrame(tick);
+  (function tick() { requestAnimationFrame(tick); })();
   window.__ready = true;
 });
 </script>

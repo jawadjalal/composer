@@ -141,6 +141,8 @@ describe('the @ and / menu', () => {
   it('leaves a mention alone when Backspace is not right after the whole token', async () => {
     const { user, input } = setup();
     await user.type(input, '@age{ArrowDown}{Enter}');
+    // let the pick's own caret move land first
+    await act(() => new Promise(r => setTimeout(r, 30)));
     await user.keyboard('{Backspace}x{ArrowLeft}{Backspace}');
     expect(input).toHaveValue('@agent-x');
   });
