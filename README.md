@@ -1,5 +1,9 @@
 # composer
 
+## Now in Captain UI
+
+The React composer is now the redesign from Captain UI (https://captain-ui.vercel.app). The install command in the React section below is unchanged. The previous version is still published as `composer-legacy` in `public/r/composer-legacy.json`, for anyone who wants the old look.
+
 The input box for agent apps, and the conversation above it. The composer is five things: the field, `+` to attach, the model, a Captain switch, and send, which becomes Stop while it works. Status, spend and the plan belong in the thread, which streams replies, tool calls you can open, diffs, questions answered in place, failures with Retry, and the Captain's plan and swarm. It works from a 360px phone, where every picker becomes a bottom sheet, to a wide desktop.
 
 Live demo: https://jawadjalal.com/composer
