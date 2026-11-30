@@ -7,6 +7,15 @@
       "name": "composer",
       "type": "registry:block",
       "title": "Captain composer",
+      "description": "Now installs the Captain UI version of the composer (https://captain-ui.vercel.app). The previous version is composer-legacy.",
+      "dependencies": [],
+      "files": [],
+      "registryDependencies": ["https://captain-ui.vercel.app/r/composer.json"]
+    },
+    {
+      "name": "composer-legacy",
+      "type": "registry:block",
+      "title": "Captain composer",
       "description": "The input box for agent apps: mentions, slash commands, files, a model picker with real provider marks, a Captain that runs a swarm, a queue, a meter, and an adapter for the Vercel AI SDK. Typed headless core plus composable parts; styled with --captain-* tokens.",
       "dependencies": [],
       "files": [
